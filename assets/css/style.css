@@ -1,0 +1,1919 @@
+/* Tezdev Booking Styles - Theme Pêche/Rose */
+:root {
+    --tezdev-primary: #6366f1;
+    --tezdev-primary-hover: #4f46e5;
+    --tezdev-text: #1f2937;
+    --tezdev-text-light: #6b7280;
+    --tezdev-border: #e5d5d0;
+    --tezdev-bg: #fdf4f1;
+    --tezdev-white: #ffffff;
+    --tezdev-success: #10b981;
+    --tezdev-error: #ef4444;
+    --tezdev-nav-btn: #c4837a;
+    --tezdev-nav-btn-hover: #b06b62;
+}
+
+/* Page Layout - 2 colonnes */
+.tezdev-services-page {
+    display: flex;
+    gap: 40px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+    font-family: 'Open Sans', sans-serif;
+}
+
+.tezdev-services-column {
+    flex: 1;
+    min-width: 0;
+}
+
+.tezdev-sidebar-column {
+    width: 280px;
+    flex-shrink: 0;
+    padding-top: 60px; /* Aligner avec le début des catégories (après le titre) */
+}
+
+.tezdev-sidebar-column .tezdev-opening-hours {
+    position: sticky;
+    top: 100px;
+}
+
+/* Services List */
+.tezdev-services {
+    padding: 0;
+}
+
+.tezdev-title {
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: var(--tezdev-text);
+    margin-bottom: 30px;
+}
+
+/* Category Accordion */
+.tezdev-category {
+    margin-bottom: 15px;
+    background: var(--tezdev-white);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.tezdev-category-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+}
+
+.tezdev-category-header:hover {
+    background: #f9fafb;
+}
+
+.tezdev-category-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--tezdev-text);
+    margin: 0;
+}
+
+.tezdev-category-chevron {
+    font-size: 1.2rem;
+    color: var(--tezdev-text-light);
+    transition: transform 0.3s ease;
+}
+
+.tezdev-category.is-open .tezdev-category-chevron {
+    transform: rotate(180deg);
+}
+
+.tezdev-category-description {
+    font-size: 1rem;
+    color: var(--tezdev-text-light);
+    padding: 0 20px 15px;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.tezdev-services-list {
+    display: none;
+    background: var(--tezdev-white);
+}
+
+.tezdev-category.is-open .tezdev-services-list {
+    display: block;
+}
+
+/* Service Item - New Layout */
+.tezdev-service-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px;
+    border-top: 1px solid #f3e8e5;
+    transition: background 0.2s;
+}
+
+.tezdev-service-item:hover {
+    background: #fafafa;
+}
+
+.tezdev-service-item.tezdev-hidden {
+    display: none;
+}
+
+/* Variante : item avec image — plus d'espace, image plus grande, alignement haut */
+.tezdev-service-item.has-image {
+    padding: 24px 20px;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.tezdev-service-photo {
+    flex: 0 0 auto;
+    width: 110px;
+    height: 110px;
+    margin-right: 20px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f3e8e5;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.tezdev-service-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.3s ease;
+}
+
+.tezdev-service-item.has-image:hover .tezdev-service-photo img {
+    transform: scale(1.04);
+}
+
+/* Bouton "Choisir" vertical-aligné en bas quand on a une image */
+.tezdev-service-item.has-image .tezdev-btn-choose,
+.tezdev-service-item.has-image .tezdev-phone-only {
+    align-self: flex-end;
+}
+
+.tezdev-service-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tezdev-service-name {
+    font-size: 1.2rem;
+    font-weight: 500;
+    color: var(--tezdev-text);
+}
+
+.tezdev-service-description {
+    font-size: 1rem;
+    color: var(--tezdev-text-light);
+    line-height: 1.4;
+    margin-bottom: 4px;
+}
+
+/* Prix et durée sur même ligne sous le nom (dans service-info) */
+.tezdev-service-info .tezdev-service-details {
+    display: flex;
+    align-items: center;
+    gap: 8px; 
+    margin-top: 4px;
+}
+
+.tezdev-service-price {
+    color: var(--tezdev-text-light);
+    font-weight: 400;
+}
+
+.tezdev-service-separator {
+    color: #d1d5db;
+    font-size: 0.5rem;
+}
+
+.tezdev-service-duration {
+    color: var(--tezdev-text-light);
+    font-weight: 400;
+}
+
+.tezdev-btn {
+    display: inline-block;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 25px;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+}
+
+.tezdev-btn-choose {
+    background: var(--tezdev-text);
+    color: var(--tezdev-white);
+    flex-shrink: 0;
+}
+
+.tezdev-btn-choose:hover {
+    background: #374151;
+    transform: translateY(-1px);
+}
+
+/* Phone-only reservation message */
+.tezdev-phone-only {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--tezdev-bg);
+    border-radius: 8px;
+    padding: 10px 15px;
+    flex-shrink: 0;
+    max-width: 280px;
+}
+
+.tezdev-phone-icon {
+    font-size: 1.4rem;
+    flex-shrink: 0;
+    color: var(--tezdev-white);
+}
+
+.tezdev-phone-text {
+    font-size: 0.95rem;
+    color: var(--tezdev-text);
+    line-height: 1.4;
+}
+
+/* Sales Info - Condition de vente entre catégories */
+.tezdev-sales-info {
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    border-radius: 8px;
+    padding: 15px 20px;
+    margin: 15px 0;
+    color: #92400e;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.tezdev-show-more {
+    display: block;
+    padding: 15px 20px;
+    color: var(--tezdev-primary);
+    text-decoration: none;
+    font-size: 0.9rem;
+    border-top: 1px solid #f3e8e5;
+}
+
+.tezdev-show-more:hover {
+    text-decoration: underline;
+    background: #fafafa;
+}
+
+/* Opening Hours Sidebar */
+.tezdev-opening-hours {
+    background: var(--tezdev-white);
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.tezdev-opening-hours-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--tezdev-text);
+    margin: 0 0 20px 0;
+}
+
+.tezdev-hours-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.tezdev-hours-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+.tezdev-hours-row:last-child {
+    border-bottom: none;
+}
+
+.tezdev-hours-day {
+    font-weight: 500;
+    color: var(--tezdev-text);
+    font-size: 0.95rem;
+}
+
+.tezdev-hours-time {
+    text-align: right;
+    color: var(--tezdev-text);
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.tezdev-hours-row.is-closed .tezdev-hours-day {
+    color: var(--tezdev-text-light);
+}
+
+.tezdev-hours-row.is-closed .tezdev-hours-time {
+    color: var(--tezdev-text-light);
+    font-weight: 400;
+}
+
+.tezdev-hours-visio {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(99, 102, 241, 0.12);
+    color: var(--tezdev-primary, #6366f1);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    vertical-align: middle;
+}
+
+.tezdev-hours-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    border-radius: 999px;
+    vertical-align: middle;
+}
+
+.tezdev-hours-badge--visio {
+    background: #eef2ff;
+    color: #4338ca;
+    border: 1px solid #c7d2fe;
+}
+
+.tezdev-summary-instructions {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.tezdev-summary-instructions p {
+    margin: 0 0 6px 0;
+}
+
+/* Booking Page */
+.tezdev-booking-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+    font-family: 'Open Sans', sans-serif;
+}
+
+.tezdev-step {
+    margin-bottom: 40px;
+}
+
+.tezdev-step-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--tezdev-primary);
+    margin-bottom: 20px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* Selected Services Container */
+.tezdev-selected-services {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+/* Service Card */
+.tezdev-selected-service-card {
+    background: var(--tezdev-white);
+    border: 1px solid var(--tezdev-border);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    transition: box-shadow 0.2s;
+    border-bottom: 1px solid var(--tezdev-border);
+}
+
+.tezdev-selected-service-card:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.tezdev-service-card-content {
+    flex: 1;
+}
+
+.tezdev-selected-service-name {
+    font-weight: 600;
+    font-size: 1.45rem;
+    color: var(--tezdev-text);
+    margin-bottom: 6px;
+}
+
+.tezdev-selected-service-details {
+    color: var(--tezdev-text-light);
+    font-size: 1.2rem;
+}
+
+.tezdev-remove-service {
+    color: var(--tezdev-primary);
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.tezdev-remove-service:hover {
+    text-decoration: underline;
+}
+
+/* Bouton ajouter service */
+.tezdev-add-service-btn {
+    margin-top: 0;
+    padding: 14px 24px;
+    background: var(--tezdev-primary);
+    border: none;
+    color: var(--tezdev-white);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 500;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tezdev-add-service-btn:hover {
+    background: var(--tezdev-primary-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+
+/* Calendar - Style Colonnes avec fond pêche */
+.tezdev-calendar-section {
+    background: var(--tezdev-bg);
+    padding: 30px;
+    border-radius: 16px;
+}
+
+.tezdev-calendar-container {
+    background: var(--tezdev-white);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* Header avec titre et navigation */
+.tezdev-calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.tezdev-calendar-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--tezdev-text);
+    min-width: 200px;
+    text-align: center;
+}
+
+.tezdev-calendar-nav {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+}
+
+.tezdev-nav-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    border: 1px solid var(--tezdev-border);
+    background: var(--tezdev-white);
+    cursor: pointer;
+    font-size: 18px;
+    color: var(--tezdev-text);
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    flex-shrink: 0;
+    border-radius: 8px;
+}
+
+.tezdev-nav-btn.tezdev-prev-week {
+    margin-right: 0;
+}
+
+.tezdev-nav-btn.tezdev-next-week {
+    margin-left: 0;
+}
+
+.tezdev-nav-btn:hover:not(:disabled) {
+    color: var(--tezdev-primary);
+}
+
+.tezdev-nav-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+/* Grille calendrier en colonnes */
+.tezdev-calendar-grid {
+    display: flex;
+    flex: 1;
+    gap: 15px;
+}
+
+.tezdev-calendar-column {
+    flex: 1;
+    text-align: center;
+    min-width: 90px;
+}
+
+.tezdev-column-header {
+    padding: 15px 10px;
+    margin-bottom: 15px;
+}
+
+.tezdev-day-name {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--tezdev-text);
+    margin-bottom: 4px;
+    text-transform: capitalize;
+}
+
+.tezdev-day-number {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--tezdev-text);
+    text-transform: uppercase;
+    line-height: 1;
+    margin: 4px 0;
+}
+
+.tezdev-day-month {
+    font-size: 0.9rem;
+    color: var(--tezdev-text-light);
+    text-transform: uppercase;
+}
+
+.tezdev-column-slots {
+    padding: 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 200px;
+}
+
+/* Slots dans les colonnes */
+.tezdev-slot {
+    border: 1px solid var(--tezdev-border);
+    border-radius: 8px;
+    background: var(--tezdev-white);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 1rem;
+    text-align: center;
+    font-weight: 500;
+    padding: 10px 6px;
+}
+
+.tezdev-slot:hover {
+    border-color: var(--tezdev-primary);
+    background: rgba(99, 102, 241, 0.05);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.tezdev-slot.selected {
+    background: var(--tezdev-primary);
+    color: var(--tezdev-white);
+    border-color: var(--tezdev-primary);
+    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+}
+
+.tezdev-slot-hidden {
+    display: none;
+}
+
+.tezdev-no-slots-day {
+    color: var(--tezdev-text-light);
+    font-size: 0.85rem;
+    font-style: italic;
+    padding: 20px 5px;
+}
+
+/* Bouton Voir plus */
+.tezdev-view-more-slots {
+    width: 100%;
+    padding: 10px 8px;
+    margin-top: 10px;
+    background: transparent;
+    border: none;
+    color: var(--tezdev-primary);
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+.tezdev-view-more-slots:hover {
+    background: rgba(99, 102, 241, 0.08);
+    text-decoration: underline;
+}
+
+.tezdev-slots-container {
+    display: none;
+}
+
+.tezdev-loading {
+    color: var(--tezdev-text-light);
+    text-align: center;
+    padding: 40px;
+}
+
+/* Form */
+.tezdev-form {
+    background: var(--tezdev-white);
+    border: 1px solid var(--tezdev-border);
+    border-radius: 12px;
+    padding: 25px;
+}
+
+.tezdev-form-row {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.tezdev-form-group {
+    flex: 1;
+}
+
+.tezdev-form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 500;
+    color: var(--tezdev-text);
+    font-size: 0.95rem;
+}
+
+.tezdev-form-group input,
+.tezdev-form-group input[type="text"],
+.tezdev-form-group input[type="email"],
+.tezdev-form-group input[type="tel"] {
+    width: 100% !important;
+    padding: 12px 15px !important;
+    border: 2px solid #9ca3af !important;
+    border-radius: 8px !important;
+    font-size: 0.95rem !important;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box !important;
+    background: #fff !important;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.tezdev-form-group input:focus,
+.tezdev-form-group input[type="text"]:focus,
+.tezdev-form-group input[type="email"]:focus,
+.tezdev-form-group input[type="tel"]:focus {
+    outline: none !important;
+    border-color: var(--tezdev-primary) !important;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
+}
+
+/* Recapitulatif - carte elegante au-dessus du formulaire */
+.tezdev-form-summary {
+    /* Teinte très légère de la couleur principale du site */
+    background: color-mix(in srgb, var(--tezdev-primary) 5%, #ffffff);
+    border: 1px solid color-mix(in srgb, var(--tezdev-primary) 15%, #ffffff);
+    border-radius: 14px;
+    padding: 22px 26px;
+    margin-bottom: 22px;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--tezdev-primary) 6%, transparent);
+}
+
+.tezdev-summary-header {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--tezdev-text);
+    margin-bottom: 14px;
+    letter-spacing: 0.01em;
+}
+
+.tezdev-summary-services {
+    margin-bottom: 14px;
+}
+
+.tezdev-summary-service {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(16, 185, 129, 0.12);
+    font-size: 1rem;
+}
+
+.tezdev-summary-service:last-child {
+    border-bottom: none;
+}
+
+.tezdev-summary-service-name {
+    font-weight: 500;
+    color: var(--tezdev-text);
+    flex: 1;
+}
+
+.tezdev-summary-service-price {
+    font-weight: 600;
+    color: var(--tezdev-text);
+    white-space: nowrap;
+}
+
+.tezdev-summary-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.95rem;
+    color: var(--tezdev-text-light);
+    padding-top: 4px;
+}
+
+.tezdev-summary-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tezdev-summary-meta-item svg {
+    color: #10b981;
+    flex-shrink: 0;
+}
+
+.tezdev-summary-meta-duration {
+    color: var(--tezdev-text-light);
+    font-style: italic;
+    font-size: 0.9rem;
+}
+
+.tezdev-summary-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid color-mix(in srgb, var(--tezdev-primary) 18%, transparent);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--tezdev-text);
+}
+
+.tezdev-summary-total-price {
+    color: var(--tezdev-primary);
+    font-size: 1.15rem;
+}
+
+.tezdev-summary-instructions {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid color-mix(in srgb, var(--tezdev-primary) 18%, transparent);
+    font-size: 0.9rem;
+    color: var(--tezdev-text-light);
+}
+
+.tezdev-summary-instructions strong {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--tezdev-text);
+}
+
+.tezdev-btn-submit {
+    width: 100%;
+    padding: 15px;
+    background: var(--tezdev-primary);
+    color: var(--tezdev-white);
+    font-size: 1rem;
+}
+
+.tezdev-btn-submit:hover {
+    background: var(--tezdev-primary-hover);
+}
+
+.tezdev-btn-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Confirmation */
+.tezdev-confirmation {
+    text-align: center;
+    padding: 40px;
+    background: var(--tezdev-white);
+    border: 1px solid var(--tezdev-border);
+    border-radius: 12px;
+}
+
+.tezdev-confirmation-icon {
+    width: 60px;
+    height: 60px;
+    background: var(--tezdev-success);
+    color: var(--tezdev-white);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    margin: 0 auto 20px;
+}
+
+.tezdev-confirmation h3 {
+    color: var(--tezdev-text);
+    margin-bottom: 10px;
+}
+
+.tezdev-confirmation p {
+    color: var(--tezdev-text-light);
+    margin-bottom: 20px;
+}
+
+#tezdev-confirmation-details {
+    background: var(--tezdev-bg);
+    border-radius: 8px;
+    padding: 20px;
+    margin: 20px 0;
+    text-align: left;
+}
+
+/* Error */
+.tezdev-error-message {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: var(--tezdev-error);
+    padding: 15px 20px;
+    border-radius: 8px;
+    margin-top: 20px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .tezdev-services-page {
+        flex-direction: column;
+        padding: 15px;
+        gap: 30px;
+    }
+
+    .tezdev-sidebar-column {
+        width: 100%;
+        padding-top: 0;
+        order: -1; /* Mettre les horaires en haut sur mobile */
+    }
+
+    .tezdev-sidebar-column .tezdev-opening-hours {
+        position: static;
+        padding: 20px;
+    }
+
+    .tezdev-services {
+        padding: 0;
+    }
+
+    .tezdev-title {
+        font-size: 1.4rem;
+        margin-bottom: 20px;
+    }
+
+    .tezdev-category {
+        margin-bottom: 25px;
+    }
+
+    .tezdev-category-title {
+        font-size: 1.1rem;
+    }
+
+    /* Service item compact pour mobile */
+    .tezdev-service-item {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 14px 15px;
+        gap: 10px;
+    }
+
+    .tezdev-service-item.has-image {
+        padding: 16px 15px;
+        align-items: flex-start;
+    }
+
+    .tezdev-service-item.has-image .tezdev-service-photo {
+        width: 80px;
+        height: 80px;
+        margin-right: 12px;
+        border-radius: 10px;
+    }
+
+    .tezdev-service-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .tezdev-service-name {
+        font-size: 1.1rem;
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .tezdev-service-description {
+        font-size: 0.9rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    /* Prix et durée sous le nom sur mobile */
+    .tezdev-service-info .tezdev-service-details {
+        font-size: 1rem;
+        gap: 5px;
+    }
+
+    .tezdev-service-duration,
+    .tezdev-service-price {
+        font-size: 1rem;
+        color: var(--tezdev-text-light);
+    }
+
+    /* Bouton compact */
+    .tezdev-btn-choose {
+        padding: 10px 18px;
+        font-size: 0.95rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    /* Phone-only message responsive */
+    .tezdev-phone-only {
+        max-width: 220px;
+        padding: 8px 12px;
+    }
+
+    .tezdev-phone-text {
+        font-size: 0.75rem;
+    }
+
+    .tezdev-form-row {
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    /* Calendrier responsive */
+    .tezdev-calendar-section {
+        padding: 15px;
+    }
+
+    .tezdev-calendar-container {
+        padding: 15px;
+    }
+
+    .tezdev-calendar-grid {
+        gap: 8px;
+        overflow-x: auto;
+        padding-bottom: 10px;
+    }
+
+    .tezdev-calendar-column {
+        min-width: 70px;
+        flex-shrink: 0;
+    }
+
+    .tezdev-column-header {
+        padding: 10px 5px;
+        margin-bottom: 10px;
+    }
+
+    .tezdev-day-name {
+        font-size: 0.95rem;
+    }
+
+    .tezdev-day-number {
+        font-size: 1.6rem;
+    }
+
+    .tezdev-day-month {
+        font-size: 0.85rem;
+    }
+
+    .tezdev-slot {
+        padding: 10px 6px;
+        font-size: 0.95rem;
+    }
+
+    /* Service card sur page réservation */
+    .tezdev-selected-service-card {
+        padding: 15px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .tezdev-selected-service-name {
+        font-size: 1.1rem;
+    }
+
+    .tezdev-selected-service-details {
+        font-size: 1rem;
+    }
+}
+
+/* Très petits écrans */
+@media (max-width: 480px) {
+    .tezdev-service-item {
+        padding: 12px;
+    }
+
+    .tezdev-service-item.has-image .tezdev-service-photo {
+        width: 64px;
+        height: 64px;
+        margin-right: 10px;
+    }
+
+    .tezdev-service-name {
+        font-size: 1rem;
+    }
+
+    .tezdev-service-info .tezdev-service-details {
+        font-size: 0.95rem;
+        gap: 4px;
+    }
+
+    .tezdev-btn-choose {
+        padding: 8px 14px;
+        font-size: 0.9rem;
+    }
+
+    .tezdev-calendar-column {
+        min-width: 65px;
+    }
+
+    .tezdev-day-name {
+        font-size: 0.9rem;
+    }
+
+    .tezdev-day-number {
+        font-size: 1.5rem;
+    }
+
+    .tezdev-day-month {
+        font-size: 0.8rem;
+    }
+
+    .tezdev-slot {
+        padding: 10px 5px;
+        font-size: 0.9rem;
+    }
+
+    /* Masquer les jours au-delà de 5 sur mobile */
+    .tezdev-calendar-column.tezdev-mobile-hidden {
+        display: none;
+    }
+}
+
+/* ========================================
+   Gestion de réservation (Modifier/Annuler)
+   ======================================== */
+
+.tezdev-manage-booking {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 20px;
+    font-family: 'Open Sans', sans-serif;
+}
+
+.tezdev-manage-loading {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--tezdev-text-light);
+}
+
+.tezdev-manage-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--tezdev-border);
+}
+
+.tezdev-manage-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    color: var(--tezdev-text);
+}
+
+.tezdev-booking-status {
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.tezdev-booking-status.status-pending {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.tezdev-booking-status.status-confirmed {
+    background: #d1fae5;
+    color: #059669;
+}
+
+.tezdev-booking-status.status-cancelled {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.tezdev-booking-status.status-completed {
+    background: #e0e7ff;
+    color: #4f46e5;
+}
+
+.tezdev-booking-details {
+    background: var(--tezdev-white);
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 30px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.tezdev-detail-row {
+    display: flex;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--tezdev-border);
+}
+
+.tezdev-detail-row:last-child {
+    border-bottom: none;
+}
+
+.tezdev-detail-label {
+    font-weight: 600;
+    color: var(--tezdev-text-light);
+    width: 120px;
+    flex-shrink: 0;
+}
+
+.tezdev-detail-value {
+    color: var(--tezdev-text);
+    flex: 1;
+}
+
+.tezdev-manage-actions {
+    text-align: center;
+}
+
+.tezdev-btn-cancel {
+    background: var(--tezdev-error);
+    color: white;
+    border: none;
+    padding: 14px 30px;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.tezdev-btn-cancel:hover {
+    background: #dc2626;
+}
+
+.tezdev-btn-cancel:disabled {
+    background: #9ca3af;
+    cursor: not-allowed;
+}
+
+.tezdev-btn-primary {
+    background: var(--tezdev-primary);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+    width: 100%;
+    margin-bottom: 0.5rem;
+}
+
+.tezdev-btn-primary:hover {
+    background: #7c3aed;
+}
+
+.tezdev-btn-secondary {
+    display: inline-block;
+    margin-top: 15px;
+    background: transparent;
+    color: var(--tezdev-primary);
+    border: 2px solid var(--tezdev-primary);
+    padding: 12px 25px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.tezdev-btn-secondary:hover,
+.tezdev-btn-secondary:hover:visited,
+.tezdev-btn-secondary:focus {
+    background: var(--tezdev-primary);
+    color: #ffffff !important;
+    text-decoration: none;
+}
+
+/* Garantit la lisibilite du texte au survol pour tous les boutons :
+   certains themes WP redefinissent a:hover { color: inherit } ce qui
+   rend le texte invisible sur fond colore. */
+.tezdev-btn:hover,
+.tezdev-btn-primary:hover,
+.tezdev-btn-cancel:hover {
+    color: #ffffff !important;
+    text-decoration: none;
+}
+
+.tezdev-cancel-info {
+    margin-top: 15px;
+    font-size: 0.85rem;
+    color: var(--tezdev-text-light);
+}
+
+.tezdev-cancel-warning {
+    background: #fef3c7;
+    border-left: 4px solid #f59e0b;
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 4px;
+    color: #92400e;
+    font-size: 0.9rem;
+}
+
+.tezdev-status-info {
+    background: #f3f4f6;
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    color: var(--tezdev-text-light);
+}
+
+.tezdev-manage-error,
+.tezdev-manage-cancelled {
+    text-align: center;
+    padding: 60px 20px;
+}
+
+.tezdev-error-icon {
+    width: 80px;
+    height: 80px;
+    background: var(--tezdev-error);
+    color: white;
+    font-size: 3rem;
+    font-weight: bold;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 20px;
+}
+
+.tezdev-manage-error h3,
+.tezdev-manage-cancelled h3 {
+    font-size: 1.5rem;
+    color: var(--tezdev-text);
+    margin-bottom: 10px;
+}
+
+.tezdev-manage-error p,
+.tezdev-manage-cancelled p {
+    color: var(--tezdev-text-light);
+}
+
+/* ==========================================================================
+   Modes d'affichage des prestations (list / list-image / cards) + onglets
+   ========================================================================== */
+
+/* --- Barre d'onglets catégories --- */
+.tezdev-category-hint {
+    margin: 0 0 8px 2px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--tezdev-text-light);
+}
+
+.tezdev-category-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 24px 0;
+    padding: 6px;
+    background: #f9fafb;
+    border-radius: 12px;
+    border: 1px solid #f3e8e5;
+}
+
+.tezdev-category-tab {
+    flex: 0 0 auto;
+    padding: 10px 18px;
+    background: #fff;
+    border: 1.5px solid #e2d6d1;
+    border-radius: 999px;
+    color: var(--tezdev-text);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.1s;
+}
+
+.tezdev-category-tab:hover {
+    border-color: var(--tezdev-primary, #6366f1);
+    color: var(--tezdev-primary, #6366f1);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    transform: translateY(-1px);
+}
+
+.tezdev-category-tab.is-active {
+    background: var(--tezdev-primary, #6366f1);
+    border-color: var(--tezdev-primary, #6366f1);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+}
+
+/* Liste plate (mode tabs) : pas d'accordéon */
+.tezdev-services-list--flat {
+    display: block;
+}
+
+.tezdev-services-list--flat.is-open {
+    display: block;
+}
+
+/* Item masqué par filtre catégorie */
+.tezdev-service-item.is-filtered-out {
+    display: none !important;
+}
+
+/* --- Placeholder image (initiale) --- */
+.tezdev-service-photo-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--tezdev-primary, #6366f1), #c084fc);
+    color: #fff;
+    font-size: 2.2rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+/* ==========================================================================
+   MODE 1 : list (compact, sans image)
+   Le placeholder image est ignoré, on garde la ligne simple
+   ========================================================================== */
+.tezdev-service-item--list .tezdev-service-photo {
+    display: none;
+}
+
+/* ==========================================================================
+   MODE 2 : list-image (ligne avec image à gauche, hauteur uniforme)
+   ========================================================================== */
+.tezdev-service-item--list-image {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+    border-top: 1px solid #f3e8e5;
+}
+
+.tezdev-service-item--list-image .tezdev-service-photo {
+    flex: 0 0 110px;
+    width: 110px;
+    height: 110px;
+    margin-right: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f3e8e5;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.tezdev-service-item--list-image .tezdev-service-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.tezdev-service-item--list-image .tezdev-service-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-self: center;
+}
+
+.tezdev-service-item--list-image .tezdev-btn-choose,
+.tezdev-service-item--list-image .tezdev-phone-only {
+    align-self: center;
+}
+
+/* ==========================================================================
+   MODE 3 : cards (grille de cartes verticales, style villa)
+   ========================================================================== */
+.tezdev-layout-cards .tezdev-services-list--flat {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 24px;
+    padding: 0;
+    background: transparent;
+}
+
+.tezdev-service-item--cards {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    border: 1px solid #f3e8e5;
+    border-top: 1px solid #f3e8e5;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.tezdev-service-item--cards:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+    background: #fff;
+}
+
+.tezdev-service-item--cards .tezdev-service-photo {
+    width: 100%;
+    height: 200px;
+    margin: 0;
+    border-radius: 0;
+    flex: 0 0 200px;
+    box-shadow: none;
+}
+
+.tezdev-service-item--cards .tezdev-service-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.tezdev-service-item--cards .tezdev-service-info {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px 20px 12px 20px;
+}
+
+.tezdev-service-item--cards .tezdev-service-name {
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.tezdev-service-item--cards .tezdev-service-description {
+    flex: 1;
+}
+
+/* Prix et durée en couleur principale, taille augmentée */
+.tezdev-service-item--cards .tezdev-service-details {
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.tezdev-service-item--cards .tezdev-service-price,
+.tezdev-service-item--cards .tezdev-service-duration {
+    color: var(--tezdev-primary, #6366f1);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.tezdev-service-item--cards .tezdev-service-separator {
+    color: var(--tezdev-primary, #6366f1);
+    font-size: 0.6rem;
+}
+
+/* Bouton "Choisir" en couleur principale (au lieu du gris foncé par défaut) */
+/* En mode cartes, le bouton est toujours pleine largeur, même avec image
+   (override de la règle .has-image qui l'aligne à droite) */
+.tezdev-service-item--cards.has-image .tezdev-btn-choose,
+.tezdev-service-item--cards .tezdev-btn-choose {
+    margin: auto 20px 20px 20px;
+    align-self: stretch;
+    text-align: center;
+    background: var(--tezdev-primary, #6366f1);
+    color: #fff;
+}
+
+/* Aligne aussi le bloc "réservation par téléphone" en bas de la carte */
+.tezdev-service-item--cards .tezdev-phone-only {
+    margin-top: auto;
+}
+
+.tezdev-service-item--cards .tezdev-btn-choose:hover {
+    background: var(--tezdev-primary-hover, #4f46e5);
+    transform: translateY(-1px);
+}
+
+.tezdev-service-item--cards.has-image .tezdev-phone-only,
+.tezdev-service-item--cards .tezdev-phone-only {
+    margin: 0 20px 20px 20px;
+    align-self: stretch;
+    text-align: center;
+}
+
+/* Responsive : grid plus serré sur petits écrans */
+@media (max-width: 640px) {
+    .tezdev-layout-cards .tezdev-services-list--flat {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .tezdev-category-tabs {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tezdev-category-tab {
+        white-space: nowrap;
+    }
+
+    .tezdev-service-item--list-image {
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .tezdev-service-item--list-image .tezdev-service-photo {
+        flex: 0 0 72px;
+        width: 72px;
+        height: 72px;
+    }
+}
+
+/* ============================================================
+   Etape paiement Stripe (acompte)
+   ============================================================ */
+
+#tezdev-step-payment {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 24px 0;
+}
+
+#tezdev-step-payment .tezdev-step-title {
+    font-size: 1.5rem;
+    margin-bottom: 8px;
+    color: var(--tezdev-primary, #6366f1);
+}
+
+#tezdev-step-payment .tezdev-step-subtitle {
+    color: #4b5563;
+    margin-bottom: 24px;
+    font-size: 1rem;
+}
+
+#tezdev-step-payment .tezdev-step-subtitle strong {
+    color: #111827;
+}
+
+.tezdev-payment-element {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+    min-height: 120px;
+}
+
+.tezdev-payment-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.tezdev-payment-actions .tezdev-btn-secondary {
+    background: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+}
+
+.tezdev-payment-actions .tezdev-btn-secondary:hover {
+    background: #e5e7eb;
+}
+
+.tezdev-payment-actions .tezdev-btn-submit {
+    flex: 1;
+}
+
+#tezdev-payment-error {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 0.95rem;
+}
+
+@media (max-width: 480px) {
+    .tezdev-payment-actions {
+        flex-direction: column-reverse;
+    }
+    .tezdev-payment-actions .tezdev-btn {
+        width: 100%;
+    }
+}
+
+/* ========== SESSIONS (ÉVÉNEMENTS) ========== */
+.tezdev-sessions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.tezdev-session {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    background: var(--tezdev-white);
+    border: 1px solid var(--tezdev-border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tezdev-session:hover:not(.is-full) {
+    border-color: var(--tezdev-primary);
+    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.12);
+}
+
+.tezdev-session.selected {
+    border-color: var(--tezdev-primary);
+    box-shadow: 0 0 0 2px var(--tezdev-primary);
+}
+
+.tezdev-session.is-full {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.tezdev-session-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tezdev-session-date {
+    font-weight: 600;
+    color: var(--tezdev-text);
+    text-transform: capitalize;
+}
+
+.tezdev-session-time {
+    color: var(--tezdev-text-light);
+    font-size: 0.95rem;
+}
+
+ /* Adresse / lieu specifique a la session */
+.tezdev-session-location {
+    color: var(--tezdev-text-light);
+    font-size: 0.9rem;
+}
+
+.tezdev-summary-location {
+    padding-top: 0;
+}
+
+.tezdev-session-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.tezdev-session-places {
+    color: var(--tezdev-success);
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.tezdev-session-full {
+    color: var(--tezdev-error);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+@media (max-width: 480px) {
+    .tezdev-session {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .tezdev-session-meta {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+
+/* ===== Vue "Gérer ma réservation" (anciennement inline) ===== */
+.tezdev-manage-status { margin-bottom: 1.5rem; }
+.tezdev-status-badge { display: inline-block; padding: 0.5rem 1rem; border-radius: 50px; font-size: 0.875rem; font-weight: 600; }
+.tezdev-status-badge.confirmed { background: #dcfce7; color: #166534; }
+.tezdev-status-badge.pending { background: #fef3c7; color: #92400e; }
+.tezdev-status-badge.cancelled { background: #fee2e2; color: #991b1b; }
+.tezdev-status-badge.completed { background: #f3f4f6; color: #374151; }
+.tezdev-detail-item { display: flex; justify-content: space-between; padding: 1rem; border-bottom: 1px solid #e5e7eb; }
+.tezdev-detail-item:last-child { border-bottom: none; }
+.tezdev-detail-label { color: #6b7280; font-size: 0.875rem; }
+.tezdev-detail-value { font-weight: 600; color: #111827; text-align: right; }
+.tezdev-manage-actions { display: flex; flex-direction: column; gap: 0.75rem; }
+.tezdev-warning-box { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 1rem; color: #92400e; font-size: 0.875rem; text-align: center; margin-bottom: 1rem; }
+.tezdev-error-box { background: #fee2e2; border: 1px solid #ef4444; border-radius: 8px; padding: 1rem; color: #991b1b; font-size: 0.875rem; text-align: center; margin-bottom: 1rem; }
+
+/* ==========================================================================
+   CORRECTIFS AFFICHAGE IMAGES (modes cards / list-image)
+   Placé en fin de feuille : les media queries mobiles plus haut utilisent
+   `.tezdev-service-item.has-image .tezdev-service-photo` (3 classes) et
+   écrasaient sinon les règles des modes d'affichage.
+   ========================================================================== */
+
+/* --- MODE cards : image pleine largeur, ratio constant --- */
+.tezdev-layout-cards .tezdev-service-item--cards.has-image,
+.tezdev-service-item--cards.has-image,
+.tezdev-service-item--cards {
+    padding: 0;
+    align-items: stretch;
+    gap: 0;
+    overflow: hidden;
+}
+
+.tezdev-service-item--cards.has-image .tezdev-service-photo,
+.tezdev-service-item--cards .tezdev-service-photo {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+    background: #f3e8e5;
+}
+
+.tezdev-service-item--cards .tezdev-service-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
+
+/* Le texte ne doit jamais déborder de la carte */
+.tezdev-service-item--cards .tezdev-service-info {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.tezdev-service-item--cards .tezdev-service-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+}
+
+.tezdev-service-item--cards .tezdev-service-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.tezdev-service-item--cards .tezdev-service-details {
+    flex-wrap: wrap;
+}
+
+/* --- MODE list-image : vignette carrée constante --- */
+.tezdev-service-item--list-image.has-image .tezdev-service-photo,
+.tezdev-service-item--list-image .tezdev-service-photo {
+    flex: 0 0 110px;
+    width: 110px;
+    height: 110px;
+    aspect-ratio: 1 / 1;
+    margin-right: 0;
+    border-radius: 12px;
+}
+
+.tezdev-service-item--list-image .tezdev-service-info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.tezdev-service-item--list-image .tezdev-service-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+    .tezdev-service-item--cards.has-image .tezdev-service-photo,
+    .tezdev-service-item--cards .tezdev-service-photo {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        margin-right: 0;
+        border-radius: 0;
+    }
+
+    .tezdev-service-item--list-image.has-image .tezdev-service-photo,
+    .tezdev-service-item--list-image .tezdev-service-photo {
+        flex: 0 0 84px;
+        width: 84px;
+        height: 84px;
+        margin-right: 0;
+        border-radius: 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    .tezdev-service-item--list-image.has-image .tezdev-service-photo,
+    .tezdev-service-item--list-image .tezdev-service-photo {
+        flex: 0 0 72px;
+        width: 72px;
+        height: 72px;
+    }
+}
+
+/* Placeholder (initiale) : suit la taille du conteneur dans tous les modes */
+.tezdev-service-item--cards .tezdev-service-photo-placeholder {
+    font-size: 3rem;
+}
+
+/* Horaires d'ouverture masqués sur mobile (gain de place avant la liste) */
+@media (max-width: 768px) {
+    .tezdev-opening-hours,
+    .tezdev-sidebar-column .tezdev-opening-hours {
+        display: none !important;
+    }
+
+    /* Si la colonne latérale ne contient que les horaires, on la retire aussi */
+    .tezdev-sidebar-column:not(:has(> *:not(.tezdev-opening-hours))) {
+        display: none;
+    }
+}

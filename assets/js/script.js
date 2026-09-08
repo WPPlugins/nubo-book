@@ -1,0 +1,1103 @@
+(function($) {
+    'use strict';
+
+    // Symbole de devise fourni par l'API (repli sur €)
+    const currencySymbol = (typeof tezdevBooking !== 'undefined' && tezdevBooking.currencySymbol) ? tezdevBooking.currencySymbol : '€';
+
+    /**
+     * Formate un montant pour l'affichage : « Gratuit » quand le prix est nul,
+     * sinon le montant suivi du symbole de la devise.
+     */
+    function formatPrice(amount) {
+        const value = parseFloat(amount);
+        if (!isFinite(value) || value <= 0) {
+            return 'Gratuit';
+        }
+        return value.toFixed(2) + ' ' + currencySymbol;
+    }
+
+    // State
+    let selectedServices = [];
+    let selectedDate = null;
+    let selectedTime = null;
+    let selectedSessionId = null; // réservation d'événement : id de la session choisie
+    let selectedSessionLocation = ''; // adresse / lieu de la session choisie (facultatif)
+    let currentWeekStart = new Date();
+    let availabilityData = {};
+
+    // Vrai si la réservation porte sur un service de type "événement"
+    // (un événement ne se combine pas avec d'autres prestations : 1 seul service).
+    function isEventBooking() {
+        return selectedServices.length === 1
+            && (selectedServices[0].booking_type === 'event');
+    }
+
+    // Montant total de la sélection courante (quantités incluses).
+    function getSelectedTotalPrice() {
+        return selectedServices.reduce(
+            (total, s) => total + (parseFloat(s.price) || 0) * (s.quantity || 1),
+            0
+        );
+    }
+
+    // Libellé du bouton de validation : on ne parle de paiement que si un
+    // montant est réellement dû (Stripe actif ET total > 0).
+    function getSubmitButtonLabel() {
+        if (isEditingMode) {
+            return 'Confirmer les modifications';
+        }
+        return (tezdevBooking.stripeEnabled && getSelectedTotalPrice() > 0)
+            ? 'Procéder au paiement'
+            : 'Confirmer la réservation';
+    }
+
+    // Edit mode (modifying an existing booking)
+    let isEditingMode = false;
+    let editBookingId = null;
+    let editToken = null;
+
+    // Initialization
+    $(document).ready(function() {
+        initServicesList();
+        initBookingPage();
+    });
+
+    // ========== SERVICES LIST ==========
+
+    function initServicesList() {
+        // Accordion toggle
+        $(document).on('click', '.tezdev-category-header', function(e) {
+            e.preventDefault();
+            $(this).closest('.tezdev-category').toggleClass('is-open');
+        });
+
+        // "Choisir" button
+        $(document).on('click', '.tezdev-btn-choose', function(e) {
+            e.preventDefault();
+
+            const $btn = $(this);
+            const bookingType = $btn.data('service-booking-type') || 'appointment';
+            const service = {
+                id: $btn.data('service-id'),
+                name: $btn.data('service-name'),
+                duration: $btn.data('service-duration'),
+                price: $btn.data('service-price'),
+                booking_type: bookingType,
+                quantity: 1
+            };
+
+            const storedServices = sessionStorage.getItem('tezdev_selected_services');
+            let services = storedServices ? JSON.parse(storedServices) : [];
+            const isAddingService = sessionStorage.getItem('tezdev_adding_service') === 'true';
+
+            // Un événement se réserve seul : on ne l'ajoute jamais à un panier existant
+            // et on n'ajoute jamais de prestation à un événement déjà sélectionné.
+            const cartHasEvent = services.some(s => s.booking_type === 'event');
+            if (bookingType === 'event' || cartHasEvent) {
+                sessionStorage.setItem('tezdev_selected_services', JSON.stringify([service]));
+                sessionStorage.removeItem('tezdev_adding_service');
+                window.location.href = tezdevBooking.bookingPageUrl || '/reservation';
+                return;
+            }
+
+            if (isAddingService && services.length > 0) {
+                services.push(service);
+                sessionStorage.setItem('tezdev_selected_services', JSON.stringify(services));
+                sessionStorage.removeItem('tezdev_adding_service');
+                window.location.href = tezdevBooking.bookingPageUrl || '/reservation';
+            } else {
+                sessionStorage.setItem('tezdev_selected_services', JSON.stringify([service]));
+                window.location.href = tezdevBooking.bookingPageUrl || '/reservation';
+            }
+        });
+
+        // Show more services
+        $(document).on('click', '.tezdev-show-more', function(e) {
+            e.preventDefault();
+            const $category = $(this).closest('.tezdev-category');
+            $category.find('.tezdev-service-item.tezdev-hidden').removeClass('tezdev-hidden');
+            $(this).hide();
+        });
+
+        // Filtre par onglet de catégorie (mode tabs)
+        $(document).on('click', '.tezdev-category-tab', function(e) {
+            e.preventDefault();
+            const $tab = $(this);
+            const category = $tab.data('category');
+            const $page = $tab.closest('.tezdev-services-page');
+
+            $page.find('.tezdev-category-tab').removeClass('is-active');
+            $tab.addClass('is-active');
+
+            const $items = $page.find('.tezdev-service-item');
+            if (category === 'all') {
+                $items.removeClass('is-filtered-out');
+            } else {
+                $items.each(function() {
+                    const $item = $(this);
+                    if ($item.data('category') == category) {
+                        $item.removeClass('is-filtered-out');
+                    } else {
+                        $item.addClass('is-filtered-out');
+                    }
+                });
+            }
+        });
+    }
+
+    // ========== BOOKING PAGE ==========
+
+    function initBookingPage() {
+        if (!$('.tezdev-booking-page').length) return;
+
+        // Check edit mode (modification of existing booking)
+        const modificationData = sessionStorage.getItem('tezdev_booking_modification');
+        const editModeData = sessionStorage.getItem('tezdev_edit_mode');
+
+        if (modificationData) {
+            try {
+                const mod = JSON.parse(modificationData);
+                isEditingMode = true;
+                editBookingId = mod.bookingId;
+                editToken = mod.token;
+
+                sessionStorage.setItem('tezdev_edit_mode', JSON.stringify({
+                    bookingId: mod.bookingId,
+                    token: mod.token,
+                    customer: mod.customer
+                }));
+
+                selectedServices = mod.services.map(s => ({
+                    id: s.service_id,
+                    name: s.name,
+                    duration: s.duration || 60,
+                    price: s.price || 0,
+                    quantity: s.quantity || 1
+                }));
+
+                sessionStorage.setItem('tezdev_selected_services', JSON.stringify(selectedServices));
+                sessionStorage.removeItem('tezdev_booking_modification');
+
+                if (mod.customer) {
+                    const names = (mod.customer.full_name || '').split(' ');
+                    $('#tezdev-firstname').val(names[0] || '');
+                    $('#tezdev-lastname').val(names.slice(1).join(' ') || '');
+                    $('#tezdev-email').val(mod.customer.email || '');
+                    $('#tezdev-phone').val(mod.customer.phone || '');
+                }
+
+                $('.tezdev-btn-submit').text('Confirmer les modifications');
+            } catch (e) {
+                sessionStorage.removeItem('tezdev_booking_modification');
+            }
+        } else if (editModeData) {
+            try {
+                const editInfo = JSON.parse(editModeData);
+                isEditingMode = true;
+                editBookingId = editInfo.bookingId;
+                editToken = editInfo.token;
+
+                if (editInfo.customer) {
+                    const names = (editInfo.customer.full_name || '').split(' ');
+                    $('#tezdev-firstname').val(names[0] || '');
+                    $('#tezdev-lastname').val(names.slice(1).join(' ') || '');
+                    $('#tezdev-email').val(editInfo.customer.email || '');
+                    $('#tezdev-phone').val(editInfo.customer.phone || '');
+                }
+
+                $('.tezdev-btn-submit').text('Confirmer les modifications');
+            } catch (e) {
+                sessionStorage.removeItem('tezdev_edit_mode');
+            }
+        }
+
+        // Presélection via l'URL (/reservation/?service=ID) : prioritaire sur la
+        // session, pour que le lien "Réserver ma place" d'une page externe
+        // (ex : /evenements/) remplace un éventuel panier existant.
+        const preselected = tezdevBooking.preselectedService;
+        if (preselected && preselected.id) {
+            sessionStorage.setItem('tezdev_selected_services', JSON.stringify([preselected]));
+            sessionStorage.removeItem('tezdev_adding_service');
+        }
+
+        // Load services from session
+        const storedServices = sessionStorage.getItem('tezdev_selected_services');
+        if (storedServices) {
+            try {
+                selectedServices = JSON.parse(storedServices);
+                if (selectedServices && selectedServices.length > 0) {
+                    showSelectedServices();
+                    showStep2();
+                    if (isEventBooking()) {
+                        loadSessions();
+                    } else {
+                        initCalendar();
+                        loadAvailability();
+                    }
+                }
+            } catch (e) {
+                console.error('Error parsing services:', e);
+            }
+        }
+
+        // Add service button
+        $(document).on('click', '#tezdev-add-service-btn', function(e) {
+            e.preventDefault();
+            sessionStorage.setItem('tezdev_selected_services', JSON.stringify(selectedServices));
+            sessionStorage.setItem('tezdev_adding_service', 'true');
+            window.location.href = tezdevBooking.servicesPageUrl || '/';
+        });
+
+        // Remove service
+        $(document).on('click', '.tezdev-remove-service', function(e) {
+            e.preventDefault();
+            const index = $(this).data('index');
+            selectedServices.splice(index, 1);
+
+            if (selectedServices.length === 0) {
+                sessionStorage.removeItem('tezdev_selected_services');
+                hideSteps();
+                var servicesUrl = tezdevBooking.servicesPageUrl || '/';
+                $('#tezdev-selected-services').html('<p class="tezdev-no-service">Aucune prestation sélectionnée. <a href="' + servicesUrl + '">Choisir une prestation</a></p>');
+                $('#tezdev-add-service-btn').hide();
+            } else {
+                sessionStorage.setItem('tezdev_selected_services', JSON.stringify(selectedServices));
+                showSelectedServices();
+                loadAvailability();
+            }
+        });
+
+        // Week navigation
+        $(document).on('click', '.tezdev-prev-week', function() {
+            if ($(this).prop('disabled')) return;
+            currentWeekStart.setDate(currentWeekStart.getDate() - 7);
+            loadAvailability();
+        });
+
+        $(document).on('click', '.tezdev-next-week', function() {
+            currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+            loadAvailability();
+        });
+
+        // Slot selection
+        $(document).on('click', '.tezdev-slot', function() {
+            $('.tezdev-slot').removeClass('selected');
+            $(this).addClass('selected');
+
+            selectedDate = $(this).data('date');
+            selectedTime = $(this).data('time');
+
+            $('#tezdev-selected-date').val(selectedDate);
+            $('#tezdev-selected-time').val(selectedTime);
+
+            showStep3();
+        });
+
+        // Session selection (réservation d'événement)
+        $(document).on('click', '.tezdev-session:not(.is-full)', function() {
+            $('.tezdev-session').removeClass('selected');
+            $(this).addClass('selected');
+
+            selectedSessionId = $(this).data('session-id');
+            selectedSessionLocation = String($(this).data('location') || '');
+            selectedDate = String($(this).data('date'));
+            selectedTime = String($(this).data('start'));
+
+            // La durée et le prix d'un événement dépendent de la session choisie :
+            // on aligne le service sélectionné sur les valeurs de la session pour que
+            // le récapitulatif (et le paiement) affichent les bons montants.
+            if (selectedServices.length === 1) {
+                const sessionPrice = $(this).data('price');
+                const sessionDuration = $(this).data('duration');
+                if (sessionPrice !== undefined && sessionPrice !== '') {
+                    selectedServices[0].price = sessionPrice;
+                }
+                if (sessionDuration !== undefined && sessionDuration !== '') {
+                    selectedServices[0].duration = parseInt(sessionDuration, 10) || selectedServices[0].duration;
+                }
+                sessionStorage.setItem('tezdev_selected_services', JSON.stringify(selectedServices));
+            }
+
+            $('#tezdev-selected-date').val(selectedDate);
+            $('#tezdev-selected-time').val(selectedTime);
+
+            showStep3();
+        });
+
+        // Form submission
+        $('#tezdev-booking-form').on('submit', function(e) {
+            e.preventDefault();
+            submitBooking();
+        });
+    }
+
+    function showSelectedServices() {
+        if (!selectedServices || selectedServices.length === 0) return;
+
+        let html = '';
+        const practitionerName = tezdevBooking.practitionerName || '';
+
+        selectedServices.forEach((service, index) => {
+            const isEvent = service.booking_type === 'event';
+            // Pour un événement, la durée/le prix dépendent de la session choisie :
+            // on n'affiche pas les valeurs « de base » du service.
+            let detailsHtml = '';
+            if (!isEvent) {
+                const practitionerSuffix = practitionerName ? ' - avec ' + escapeHtml(practitionerName) : '';
+                detailsHtml = `
+                        <div class="tezdev-selected-service-details">
+                            ${formatDuration(service.duration)} - ${formatPrice(service.price)}${practitionerSuffix}
+                        </div>`;
+            }
+            html += `
+                <div class="tezdev-selected-service-card">
+                    <div class="tezdev-service-card-content">
+                        <div class="tezdev-selected-service-name">${escapeHtml(service.name)}</div>${detailsHtml}
+                    </div>
+                    <a href="#" class="tezdev-remove-service" data-index="${index}">Supprimer</a>
+                </div>
+            `;
+        });
+
+        $('#tezdev-selected-services').html(html);
+        // Un événement se réserve seul : pas d'ajout d'autres prestations.
+        if (isEventBooking()) {
+            $('#tezdev-add-service-btn').hide();
+        } else {
+            $('#tezdev-add-service-btn').show();
+        }
+    }
+
+    function showStep2() {
+        $('#tezdev-step-2').show();
+    }
+
+    function showStep3() {
+        $('#tezdev-step-3').show();
+        // Libellé du bouton : paiement uniquement si un montant est dû
+        if (!isEditingMode) {
+            $('#tezdev-step-3 .tezdev-btn-submit').text(getSubmitButtonLabel());
+        }
+        updateSummary();
+        $('html, body').animate({ scrollTop: $('#tezdev-step-3').offset().top - 50 }, 300);
+    }
+
+    function hideSteps() {
+        $('#tezdev-step-2, #tezdev-step-3').hide();
+    }
+
+    // ========== SESSIONS (ÉVÉNEMENTS) ==========
+
+    function loadSessions() {
+        const serviceId = selectedServices[0].id;
+
+        // On masque les flèches de navigation par semaine (non pertinentes pour un événement).
+        // NB : la grille des sessions vit dans .tezdev-calendar-nav — il ne faut donc PAS masquer
+        // ce conteneur (sinon les sessions s'affichent mais restent invisibles).
+        $('.tezdev-prev-week, .tezdev-next-week').hide();
+        $('.tezdev-calendar-nav').show();
+        $('#tezdev-calendar-title').text('Choisissez une date');
+        $('#tezdev-calendar-grid').html('<p class="tezdev-loading">Chargement des sessions...</p>');
+
+        $.ajax({
+            url: tezdevBooking.ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'tezdev_get_sessions',
+                nonce: tezdevBooking.nonce,
+                service_id: serviceId
+            },
+            success: function(response) {
+                if (response.success && Array.isArray(response.data)) {
+                    renderSessions(response.data);
+                } else {
+                    $('#tezdev-calendar-grid').html('<p class="tezdev-no-slots">Aucune session disponible pour le moment.</p>');
+                }
+            },
+            error: function() {
+                $('#tezdev-calendar-grid').html('<p class="tezdev-no-slots">Erreur de connexion.</p>');
+            }
+        });
+    }
+
+    // Durée d'une session en minutes à partir de "HH:MM" début/fin.
+    function sessionDurationMinutes(start, end) {
+        const toMin = function(t) {
+            const parts = String(t || '').split(':');
+            return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+        };
+        let diff = toMin(end) - toMin(start);
+        if (diff < 0) { diff += 24 * 60; } // garde-fou si fin après minuit
+        return diff;
+    }
+
+    function renderSessions(sessions) {
+        const $grid = $('#tezdev-calendar-grid');
+
+        if (!sessions.length) {
+            $grid.html('<p class="tezdev-no-slots">Aucune session disponible pour le moment.</p>');
+            return;
+        }
+
+        const html = sessions.map(function(s) {
+            const remaining = parseInt(s.places_remaining, 10);
+            const isFull = remaining <= 0;
+            const dateObj = new Date(s.date + 'T00:00:00');
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const formattedDate = dateObj.toLocaleDateString('fr-FR', options);
+            const start = (s.start_time || '').slice(0, 5);
+            const end = (s.end_time || '').slice(0, 5);
+            // Durée réelle de la session (heure de fin - heure de début), en minutes.
+            const durationMin = sessionDurationMinutes(start, end);
+            const sessionPrice = (s.price != null && s.price !== '') ? s.price : '';
+            const sessionLocation = s.location || '';
+
+            const placesLabel = isFull
+                ? '<span class="tezdev-session-full">Complet</span>'
+                : '<span class="tezdev-session-places">' + remaining + ' place' + (remaining > 1 ? 's' : '') + ' restante' + (remaining > 1 ? 's' : '') + '</span>';
+
+            return `
+                <div class="tezdev-session${isFull ? ' is-full' : ''}"
+                     data-session-id="${escapeHtml(String(s.id))}"
+                     data-date="${escapeHtml(s.date)}"
+                     data-start="${escapeHtml(start)}"
+                     data-price="${escapeHtml(String(sessionPrice))}"
+                     data-duration="${escapeHtml(String(durationMin))}"
+                     data-location="${escapeHtml(sessionLocation)}">
+                    <div class="tezdev-session-info">
+                        <span class="tezdev-session-date">${escapeHtml(formattedDate)}</span>
+                        <span class="tezdev-session-time">${escapeHtml(start)} - ${escapeHtml(end)}</span>
+                        ${sessionLocation ? '<span class="tezdev-session-location">' + escapeHtml(sessionLocation) + '</span>' : ''}
+                    </div>
+                    <div class="tezdev-session-meta">
+                        ${placesLabel}
+                        ${isFull ? '' : '<button type="button" class="tezdev-btn tezdev-session-choose">Réserver</button>'}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        $grid.html('<div class="tezdev-sessions-list">' + html + '</div>');
+
+        // Événement avec une seule date disponible : inutile de faire « choisir »
+        // à l'internaute. On présélectionne la session et on l'envoie directement
+        // à l'étape « Vos informations » / paiement.
+        const $available = $grid.find('.tezdev-session:not(.is-full)');
+        if ($available.length === 1) {
+            $('#tezdev-calendar-title').text('Date de l\'événement');
+            $available.trigger('click');
+        }
+    }
+
+    // ========== CALENDAR ==========
+
+    function initCalendar() {
+        currentWeekStart = new Date();
+        currentWeekStart.setHours(0, 0, 0, 0);
+        updateCalendarTitle();
+    }
+
+    function loadAvailability() {
+        if (!selectedServices || selectedServices.length === 0) return;
+
+        const startDate = formatDate(currentWeekStart);
+        const firstServiceId = selectedServices[0].id;
+
+        let totalDuration = 0;
+        selectedServices.forEach(function(service) {
+            totalDuration += service.duration * (service.quantity || 1);
+        });
+
+        $('#tezdev-calendar-grid').html('<p class="tezdev-loading">Chargement des créneaux...</p>');
+
+        $.ajax({
+            url: tezdevBooking.ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'tezdev_get_slots',
+                nonce: tezdevBooking.nonce,
+                service_id: firstServiceId,
+                start_date: startDate,
+                total_duration: totalDuration,
+                days: 14
+            },
+            success: function(response) {
+                if (response.success && response.data && response.data.availability) {
+                    availabilityData = response.data.availability;
+                    renderCalendarColumns();
+                } else {
+                    $('#tezdev-calendar-grid').html('<p class="tezdev-no-slots">Impossible de charger les créneaux.</p>');
+                }
+            },
+            error: function() {
+                $('#tezdev-calendar-grid').html('<p class="tezdev-no-slots">Erreur de connexion.</p>');
+            }
+        });
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        $('.tezdev-prev-week').prop('disabled', currentWeekStart <= today);
+        updateCalendarTitle();
+    }
+
+    function updateCalendarTitle() {
+        const months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+        const endWeek = new Date(currentWeekStart);
+        endWeek.setDate(endWeek.getDate() + 6);
+
+        const startMonth = months[currentWeekStart.getMonth()];
+        const endMonth = months[endWeek.getMonth()];
+        const year = currentWeekStart.getFullYear();
+
+        const title = startMonth === endMonth ? `${startMonth} ${year}` : `${startMonth} - ${endMonth} ${year}`;
+        $('#tezdev-calendar-title').text(title);
+    }
+
+    function renderCalendarColumns() {
+        const $grid = $('#tezdev-calendar-grid');
+        $grid.empty();
+
+        const days = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
+        const maxSlotsToShow = 5;
+
+        const closedDays = tezdevBooking.closedDays || [];
+        const closedDaysJS = closedDays.map(d => d === 7 ? 0 : d);
+
+        const openDays = [];
+        for (let i = 0; i < 14 && openDays.length < 7; i++) {
+            const date = new Date(currentWeekStart);
+            date.setDate(date.getDate() + i);
+            const dateStr = formatDate(date);
+            const hasSlots = availabilityData[dateStr] && availabilityData[dateStr].slots && availabilityData[dateStr].slots.length > 0;
+            // Afficher si le jour a des créneaux (inclut jours exceptionnels) ou s'il n'est pas fermé
+            if (hasSlots || !closedDaysJS.includes(date.getDay())) {
+                openDays.push(date);
+            }
+        }
+
+        openDays.forEach(function(date, index) {
+            const dateStr = formatDate(date);
+            const dayName = days[date.getDay()];
+            const dayNumber = date.getDate();
+            const dayData = availabilityData[dateStr];
+
+            let slotsHtml = '';
+            let viewMoreBtn = '';
+
+            if (dayData && dayData.available && dayData.slots && dayData.slots.length > 0) {
+                const totalSlots = dayData.slots.length;
+                dayData.slots.forEach(function(slot, slotIndex) {
+                    const isHidden = slotIndex >= maxSlotsToShow;
+                    const extraClass = isHidden ? ' tezdev-slot-extra tezdev-slot-hidden' : '';
+                    slotsHtml += `<div class="tezdev-slot${extraClass}" data-date="${dateStr}" data-time="${slot.start}">${slot.start}</div>`;
+                });
+
+                if (totalSlots > maxSlotsToShow) {
+                    viewMoreBtn = `<button class="tezdev-view-more-slots" data-date="${dateStr}">Voir plus</button>`;
+                }
+            } else {
+                slotsHtml = '<div class="tezdev-no-slots-day"></div>';
+            }
+
+            const mobileHiddenClass = index >= 5 ? ' tezdev-mobile-hidden' : '';
+
+            $grid.append(`
+                <div class="tezdev-calendar-column${mobileHiddenClass}" data-date="${dateStr}">
+                    <div class="tezdev-column-header">
+                        <div class="tezdev-day-number">${dayNumber}</div>
+                        <div class="tezdev-day-name">${dayName}</div>
+                    </div>
+                    <div class="tezdev-column-slots">
+                        ${slotsHtml}
+                        ${viewMoreBtn}
+                    </div>
+                </div>
+            `);
+        });
+
+        // View more / View less
+        $('.tezdev-view-more-slots').on('click', function(e) {
+            e.preventDefault();
+            const $btn = $(this);
+            const $column = $btn.closest('.tezdev-calendar-column');
+            const $extraSlots = $column.find('.tezdev-slot-extra');
+            const isExpanded = $btn.data('expanded') === true;
+
+            if (isExpanded) {
+                $extraSlots.addClass('tezdev-slot-hidden');
+                $btn.text('Voir plus');
+                $btn.data('expanded', false);
+            } else {
+                $extraSlots.removeClass('tezdev-slot-hidden');
+                $btn.text('Voir moins');
+                $btn.data('expanded', true);
+            }
+        });
+    }
+
+    // ========== FORM ==========
+
+    function updateSummary() {
+        if (!selectedServices || selectedServices.length === 0 || !selectedDate || !selectedTime) return;
+
+        // 'YYYY-MM-DD' seul est interprété en UTC par Date() -> décalage possible
+        // d'un jour selon le fuseau. On force minuit local comme ailleurs.
+        const dateObj = new Date(selectedDate + 'T00:00:00');
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        const formattedDate = dateObj.toLocaleDateString('fr-FR', options);
+
+        const dayData = availabilityData[selectedDate] || {};
+        const modeLabel = dayData.booking_mode === 'visio' ? ' (visio)'
+            : dayData.booking_mode === 'on_site' ? ' (cabinet)'
+            : '';
+
+        const totalDuration = selectedServices.reduce((total, s) => total + (s.duration * s.quantity), 0);
+        const totalPrice = selectedServices.reduce((total, s) => total + (parseFloat(s.price) * s.quantity), 0);
+
+        // Liste services : premier en titre principal, suivants en sous-ligne
+        const servicesHtml = selectedServices.map(s => {
+            const qty = s.quantity > 1 ? ' (x' + s.quantity + ')' : '';
+            const linePrice = formatPrice(parseFloat(s.price) * s.quantity);
+            return `
+                <div class="tezdev-summary-service">
+                    <span class="tezdev-summary-service-name">${escapeHtml(s.name)}${qty}</span>
+                    <span class="tezdev-summary-service-price">${linePrice}</span>
+                </div>
+            `;
+        }).join('');
+
+        // Adresse spécifique à la session d'événement choisie (facultative).
+        const locationHtml = selectedSessionLocation ? `
+            <div class="tezdev-summary-meta tezdev-summary-location">
+                <span class="tezdev-summary-meta-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span>${escapeHtml(selectedSessionLocation)}</span>
+                </span>
+            </div>
+        ` : '';
+
+        const html = `
+            <div class="tezdev-summary-header">Récapitulatif</div>
+            <div class="tezdev-summary-services">
+                ${servicesHtml}
+            </div>
+            <div class="tezdev-summary-meta">
+                <span class="tezdev-summary-meta-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                    <span>${formattedDate}${modeLabel}</span>
+                </span>
+                <span class="tezdev-summary-meta-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>${selectedTime}</span>
+                </span>
+                <span class="tezdev-summary-meta-duration">(${formatDuration(totalDuration)})</span>
+            </div>
+            ${locationHtml}
+            <div class="tezdev-summary-total">
+                <span>Total</span>
+                <span class="tezdev-summary-total-price">${formatPrice(totalPrice)}</span>
+            </div>
+        `;
+
+        $('#tezdev-summary').html(html);
+        $('#tezdev-selected-time').val(selectedTime);
+    }
+
+    function submitBooking() {
+        const $form = $('#tezdev-booking-form');
+        const $submitBtn = $form.find('.tezdev-btn-submit');
+
+        const firstName = $('#tezdev-firstname').val().trim();
+        const lastName = $('#tezdev-lastname').val().trim();
+        const email = $('#tezdev-email').val().trim();
+
+        if (!firstName || !lastName || !email) {
+            showError('Veuillez remplir tous les champs obligatoires.');
+            return;
+        }
+
+        if (!validateEmail(email)) {
+            showError('Veuillez entrer une adresse email valide.');
+            return;
+        }
+
+        const buttonTextLoading = isEditingMode ? 'Modification en cours...' : 'Réservation en cours...';
+        const buttonTextDefault = getSubmitButtonLabel();
+        $submitBtn.prop('disabled', true).text(buttonTextLoading);
+        hideError();
+
+        const services = selectedServices.map(service => ({
+            service_id: service.id,
+            quantity: service.quantity || 1
+        }));
+
+        // Réservation d'un événement (session).
+        if (isEventBooking() && !isEditingMode) {
+            if (!selectedSessionId) {
+                showError('Veuillez choisir une session.');
+                $submitBtn.prop('disabled', false).text(buttonTextDefault);
+                return;
+            }
+
+            // Événement PAYANT avec Stripe actif : passer par le flux de paiement
+            // (init -> confirm) en transmettant session_id. La réservation de la
+            // session est créée côté API à la confirmation du paiement.
+            const eventPrice = parseFloat(selectedServices[0].price) || 0;
+            if (tezdevBooking.stripeEnabled && eventPrice > 0) {
+                startPaymentFlow({
+                    services: services,
+                    session_id: selectedSessionId,
+                    service_id: selectedServices[0].id,
+                    date: selectedDate,
+                    time: selectedTime,
+                    first_name: firstName,
+                    last_name: lastName,
+                    email: email,
+                    phone: $('#tezdev-phone').val().trim(),
+                    $submitBtn: $submitBtn,
+                    buttonTextDefault: buttonTextDefault
+                });
+                return;
+            }
+
+            // Événement gratuit (ou Stripe désactivé) : création directe avec session_id.
+            $.ajax({
+                url: tezdevBooking.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: 'tezdev_create_booking',
+                    nonce: tezdevBooking.nonce,
+                    service_id: selectedServices[0].id,
+                    session_id: selectedSessionId,
+                    first_name: firstName,
+                    last_name: lastName,
+                    email: email,
+                    phone: $('#tezdev-phone').val().trim()
+                },
+                success: function(response) {
+                    if (response.success) {
+                        showConfirmation(response, false);
+                        sessionStorage.removeItem('tezdev_selected_services');
+                    } else {
+                        let errorMessage = response.message || 'Une erreur est survenue.';
+                        if (response.details && typeof response.details === 'object') {
+                            const detailsText = Object.values(response.details).join(', ');
+                            if (detailsText) errorMessage += ' (' + detailsText + ')';
+                        }
+                        showError(errorMessage);
+                        $submitBtn.prop('disabled', false).text(buttonTextDefault);
+                    }
+                },
+                error: function() {
+                    showError('Erreur de connexion. Veuillez réessayer.');
+                    $submitBtn.prop('disabled', false).text(buttonTextDefault);
+                }
+            });
+            return;
+        }
+
+        // Mode edition, Stripe desactive ou total nul : flow direct sans paiement
+        if (isEditingMode || !tezdevBooking.stripeEnabled || getSelectedTotalPrice() <= 0) {
+            let bookingData;
+            if (isEditingMode) {
+                bookingData = {
+                    action: 'tezdev_update_booking',
+                    nonce: tezdevBooking.nonce,
+                    booking_id: editBookingId,
+                    token: editToken,
+                    services: JSON.stringify(services),
+                    date: selectedDate,
+                    time: selectedTime
+                };
+            } else {
+                bookingData = {
+                    action: 'tezdev_create_booking',
+                    nonce: tezdevBooking.nonce,
+                    services: JSON.stringify(services),
+                    date: selectedDate,
+                    time: selectedTime,
+                    first_name: firstName,
+                    last_name: lastName,
+                    email: email,
+                    phone: $('#tezdev-phone').val().trim()
+                };
+            }
+
+            $.ajax({
+                url: tezdevBooking.ajaxUrl,
+                type: 'POST',
+                data: bookingData,
+                success: function(response) {
+                    if (response.success) {
+                        showConfirmation(response, isEditingMode);
+                        sessionStorage.removeItem('tezdev_selected_services');
+                        sessionStorage.removeItem('tezdev_edit_mode');
+                        isEditingMode = false;
+                        editBookingId = null;
+                        editToken = null;
+                    } else {
+                        let errorMessage = response.message || 'Une erreur est survenue.';
+                        if (response.details && typeof response.details === 'object') {
+                            const detailsText = Object.values(response.details).join(', ');
+                            if (detailsText) errorMessage += ' (' + detailsText + ')';
+                        }
+                        showError(errorMessage);
+                        $submitBtn.prop('disabled', false).text(buttonTextDefault);
+                    }
+                },
+                error: function() {
+                    showError('Erreur de connexion. Veuillez réessayer.');
+                    $submitBtn.prop('disabled', false).text(buttonTextDefault);
+                }
+            });
+            return;
+        }
+
+        // Stripe active : flow paiement en 2 etapes (init -> confirm)
+        startPaymentFlow({
+            services: services,
+            date: selectedDate,
+            time: selectedTime,
+            first_name: firstName,
+            last_name: lastName,
+            email: email,
+            phone: $('#tezdev-phone').val().trim(),
+            $submitBtn: $submitBtn,
+            buttonTextDefault: buttonTextDefault
+        });
+    }
+
+    // ========== PAIEMENT STRIPE ==========
+
+    let stripeInstance = null;
+    let stripeElements = null;
+
+    function startPaymentFlow(ctx) {
+        const initData = {
+            action: 'tezdev_init_payment',
+            nonce: tezdevBooking.nonce,
+            services: JSON.stringify(ctx.services),
+            date: ctx.date,
+            time: ctx.time,
+            first_name: ctx.first_name,
+            last_name: ctx.last_name,
+            email: ctx.email,
+            phone: ctx.phone,
+            deposit_percent: tezdevBooking.depositPercent || 100
+        };
+
+        // Réservation d'événement payant : transmettre la session au flux de paiement.
+        if (ctx.session_id) {
+            initData.session_id = ctx.session_id;
+            if (ctx.service_id) {
+                initData.service_id = ctx.service_id;
+            }
+        }
+
+        $.ajax({
+            url: tezdevBooking.ajaxUrl,
+            type: 'POST',
+            data: initData,
+            success: function(response) {
+                if (!response.success) {
+                    showError(response.message || 'Erreur lors de l\'initialisation du paiement.');
+                    ctx.$submitBtn.prop('disabled', false).text(ctx.buttonTextDefault);
+                    return;
+                }
+                showPaymentStep(response, ctx);
+            },
+            error: function() {
+                showError('Erreur de connexion. Veuillez réessayer.');
+                ctx.$submitBtn.prop('disabled', false).text(ctx.buttonTextDefault);
+            }
+        });
+    }
+
+    function showPaymentStep(initResponse, ctx) {
+        if (typeof Stripe === 'undefined') {
+            showError('Stripe.js n\'a pas pu se charger. Vérifiez votre connexion.');
+            ctx.$submitBtn.prop('disabled', false).text(ctx.buttonTextDefault);
+            return;
+        }
+
+        stripeInstance = Stripe(initResponse.publishable_key, {
+            stripeAccount: initResponse.stripe_account
+        });
+        stripeElements = stripeInstance.elements({
+            clientSecret: initResponse.client_secret,
+            appearance: {
+                theme: 'stripe',
+                variables: {
+                    colorPrimary: getComputedStyle(document.documentElement).getPropertyValue('--tezdev-primary').trim() || '#6366f1',
+                    fontFamily: 'system-ui, -apple-system, sans-serif'
+                }
+            }
+        });
+
+        // Affichage UI : remplacer l'etape formulaire par l'etape paiement
+        $('#tezdev-step-3').hide();
+        if ($('#tezdev-step-payment').length === 0) {
+            $('#tezdev-step-3').after(buildPaymentStepHtml(initResponse));
+        }
+        $('#tezdev-step-payment').show();
+
+        const paymentElement = stripeElements.create('payment');
+        paymentElement.mount('#tezdev-payment-element');
+
+        ctx.$submitBtn.prop('disabled', false).text(ctx.buttonTextDefault);
+
+        $('#tezdev-pay-button').off('click').on('click', function(e) {
+            e.preventDefault();
+            confirmStripePayment(initResponse, ctx, $(this));
+        });
+
+        $('#tezdev-pay-back').off('click').on('click', function(e) {
+            e.preventDefault();
+            $('#tezdev-step-payment').hide();
+            $('#tezdev-step-3').show();
+        });
+    }
+
+    function buildPaymentStepHtml(initResponse) {
+        const amount = (initResponse.amount / 100).toFixed(2).replace('.', ',');
+        return `
+            <div id="tezdev-step-payment" class="tezdev-step" style="display:none;">
+                <h3 class="tezdev-step-title">Paiement de l'acompte</h3>
+                <p class="tezdev-step-subtitle">Acompte à régler : <strong>${amount} ${currencySymbol}</strong></p>
+                <div id="tezdev-payment-element" class="tezdev-payment-element"></div>
+                <div id="tezdev-payment-error" class="tezdev-error" style="display:none;"></div>
+                <div class="tezdev-payment-actions">
+                    <button type="button" id="tezdev-pay-back" class="tezdev-btn tezdev-btn-secondary">Retour</button>
+                    <button type="button" id="tezdev-pay-button" class="tezdev-btn tezdev-btn-submit">Payer ${amount} ${currencySymbol}</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function confirmStripePayment(initResponse, ctx, $payBtn) {
+        const originalText = $payBtn.text();
+        $payBtn.prop('disabled', true).text('Paiement en cours...');
+        $('#tezdev-payment-error').hide();
+
+        stripeInstance.confirmPayment({
+            elements: stripeElements,
+            redirect: 'if_required'
+        }).then(function(result) {
+            if (result.error) {
+                $('#tezdev-payment-error').text(result.error.message || 'Le paiement a échoué.').show();
+                $payBtn.prop('disabled', false).text(originalText);
+                return;
+            }
+
+            // PI succeeded : finaliser cote serveur
+            $.ajax({
+                url: tezdevBooking.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: 'tezdev_confirm_payment',
+                    nonce: tezdevBooking.nonce,
+                    payment_intent_id: initResponse.payment_intent_id
+                },
+                success: function(response) {
+                    if (response.success) {
+                        $('#tezdev-step-payment').hide();
+                        showConfirmation(response, false);
+                        sessionStorage.removeItem('tezdev_selected_services');
+                    } else {
+                        $('#tezdev-payment-error').text(response.message || 'Réservation impossible.').show();
+                        $payBtn.prop('disabled', false).text(originalText);
+                    }
+                },
+                error: function() {
+                    $('#tezdev-payment-error').text('Erreur de connexion. Veuillez réessayer.').show();
+                    $payBtn.prop('disabled', false).text(originalText);
+                }
+            });
+        });
+    }
+
+    function showConfirmation(response, isEditing) {
+        $('#tezdev-step-1, #tezdev-step-2, #tezdev-step-3').hide();
+
+        const booking = response.booking || {};
+
+        let servicesHtml = '<p><strong>Prestations :</strong></p><ul>';
+        if (selectedServices && selectedServices.length > 0) {
+            selectedServices.forEach(service => {
+                servicesHtml += `<li>${escapeHtml(service.name)}</li>`;
+            });
+        }
+        servicesHtml += '</ul>';
+
+        const bookingDate = booking.date || selectedDate;
+        const dayData = availabilityData[bookingDate] || {};
+        const modeLabel = dayData.booking_mode === 'visio' ? ' (visio)'
+            : dayData.booking_mode === 'on_site' ? ' (cabinet)'
+            : '';
+
+        const instructionsHtml = tezdevBooking.bookingInstructions ? `
+            <div class="tezdev-summary-instructions">
+                <strong>Informations pratiques</strong>
+                <div>${escapeHtml(tezdevBooking.bookingInstructions).replace(/\n/g, '<br>')}</div>
+            </div>
+        ` : '';
+
+        const html = `
+            ${servicesHtml}
+            <p><strong>Date :</strong> ${bookingDate}${modeLabel}</p>
+            <p><strong>Heure :</strong> ${booking.time || selectedTime}</p>
+            ${instructionsHtml}
+        `;
+
+        $('#tezdev-confirmation-details').html(html);
+
+        const $confirmation = $('#tezdev-step-confirmation');
+        if (isEditing) {
+            $confirmation.find('h3').first().text('Modifications confirmées !');
+            $confirmation.find('.tezdev-confirmation p').first().text('Votre rendez-vous a bien été mis à jour.');
+            $confirmation.find('p').filter(function() {
+                return $(this).text().includes('email de confirmation');
+            }).text('Un email de confirmation vous a été envoyé avec les nouvelles informations.');
+        }
+
+        $confirmation.show();
+        $('html, body').animate({ scrollTop: 0 }, 300);
+    }
+
+    // ========== HELPERS ==========
+
+    function formatDate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function formatDuration(minutes) {
+        if (minutes >= 60) {
+            const hours = Math.floor(minutes / 60);
+            const mins = minutes % 60;
+            return mins > 0 ? `${hours}h${mins}` : `${hours}h`;
+        }
+        return `${minutes}min`;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function validateEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
+    function showError(message) {
+        $('#tezdev-error').text(message).show();
+    }
+
+    function hideError() {
+        $('#tezdev-error').hide();
+    }
+
+})(jQuery);
