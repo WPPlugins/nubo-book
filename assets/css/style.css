@@ -1769,6 +1769,122 @@
     }
 }
 
+/* ===== Liste d'attente (événements complets) ===== */
+.tezdev-event-full {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-left: 4px solid var(--tezdev-error);
+    background: #fef2f2;
+    border-radius: 8px;
+    line-height: 1.5;
+}
+
+.tezdev-session .tezdev-waitlist-open {
+    background: transparent;
+    color: var(--tezdev-primary);
+    border: 1px solid var(--tezdev-primary);
+    padding: 8px 16px;
+    font-size: 0.9rem;
+}
+
+.tezdev-session .tezdev-waitlist-open:hover {
+    background: var(--tezdev-primary);
+    color: #fff;
+}
+
+.tezdev-waitlist-cta {
+    text-align: center;
+    margin-top: 12px;
+}
+
+.tezdev-waitlist-future,
+.tezdev-waitlist-submit {
+    background: var(--tezdev-primary);
+    color: #fff;
+}
+
+.tezdev-waitlist-future:hover,
+.tezdev-waitlist-submit:hover {
+    background: var(--tezdev-primary-hover);
+}
+
+.tezdev-waitlist {
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fafafa;
+}
+
+.tezdev-waitlist[hidden],
+.tezdev-waitlist [hidden] {
+    display: none !important;
+}
+
+.tezdev-waitlist-title {
+    margin: 0 0 6px;
+    font-size: 1.05rem;
+}
+
+.tezdev-waitlist-intro {
+    margin: 0 0 14px;
+    color: var(--tezdev-text-light);
+    font-size: 0.9rem;
+}
+
+.tezdev-waitlist-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.tezdev-waitlist-fields input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 0.95rem;
+}
+
+.tezdev-waitlist-consent {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.tezdev-waitlist-consent input {
+    margin-top: 3px;
+}
+
+.tezdev-waitlist-message {
+    color: var(--tezdev-error);
+    font-size: 0.9rem;
+    margin: 0 0 10px;
+}
+
+.tezdev-waitlist-legal {
+    margin: 10px 0 0;
+    color: var(--tezdev-text-light);
+    font-size: 0.8rem;
+}
+
+.tezdev-waitlist-success {
+    margin: 0;
+    color: var(--tezdev-success);
+    font-weight: 600;
+}
+
+@media (max-width: 480px) {
+    .tezdev-waitlist-fields {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* ===== Vue "Gérer ma réservation" (anciennement inline) ===== */
 .tezdev-manage-status { margin-bottom: 1.5rem; }
 .tezdev-status-badge { display: inline-block; padding: 0.5rem 1rem; border-radius: 50px; font-size: 0.875rem; font-weight: 600; }

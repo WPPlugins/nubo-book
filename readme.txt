@@ -4,7 +4,7 @@ Tags: booking, reservation, appointment, scheduling
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.6.3
+Stable tag: 2.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,6 +104,12 @@ Yes, a free account lets you get started. Paid plans are available for additiona
 3. The booking summary and the customer details form
 
 == Changelog ==
+
+= 2.7.0 =
+* Events: when every session is full, the widget now shows a clear "event full" message
+* Events: waitlist on full sessions, customers are emailed as soon as a seat frees up
+* Events: optional opt-in to be notified of future dates (also offered when no date is open)
+* Paid events: a full session is now refused before payment instead of being charged then refunded
 
 = 2.6.3 =
 * Stripe payments: the billing country is now sent with the customer address

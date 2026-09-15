@@ -293,6 +293,22 @@
             showStep3();
         });
 
+        // Liste d'attente : session complète (bouton sur la session) ou prochaines dates
+        $(document).on('click', '.tezdev-waitlist-open', function(e) {
+            e.stopPropagation();
+            const $session = $(this).closest('.tezdev-session');
+            const label = $session.find('.tezdev-session-date').text() + ' · ' + $session.find('.tezdev-session-time').text();
+            openWaitlistForm($session.data('session-id'), label);
+        });
+
+        $(document).on('click', '.tezdev-waitlist-future', function() {
+            openWaitlistForm(null, null);
+        });
+
+        $(document).on('click', '.tezdev-waitlist-submit', function() {
+            submitWaitlist($(this));
+        });
+
         // Session selection (réservation d'événement)
         $(document).on('click', '.tezdev-session:not(.is-full)', function() {
             $('.tezdev-session').removeClass('selected');
@@ -435,7 +451,12 @@
         const $grid = $('#tezdev-calendar-grid');
 
         if (!sessions.length) {
-            $grid.html('<p class="tezdev-no-slots">Aucune session disponible pour le moment.</p>');
+            // Aucune date ouverte : proposer d'être prévenu(e) des prochaines sessions.
+            $grid.html(
+                '<p class="tezdev-no-slots">Aucune session disponible pour le moment.</p>' +
+                '<div class="tezdev-waitlist-cta"><button type="button" class="tezdev-btn tezdev-waitlist-future">Me prévenir des prochaines dates</button></div>' +
+                '<div id="tezdev-waitlist" class="tezdev-waitlist" hidden></div>'
+            );
             return;
         }
 
@@ -471,13 +492,24 @@
                     </div>
                     <div class="tezdev-session-meta">
                         ${placesLabel}
-                        ${isFull ? '' : '<button type="button" class="tezdev-btn tezdev-session-choose">Réserver</button>'}
+                        ${isFull ? '<button type="button" class="tezdev-btn tezdev-waitlist-open">Liste d\'attente</button>' : '<button type="button" class="tezdev-btn tezdev-session-choose">Réserver</button>'}
                     </div>
                 </div>
             `;
         }).join('');
 
-        $grid.html('<div class="tezdev-sessions-list">' + html + '</div>');
+        // Toutes les sessions sont complètes : message explicite + liste d'attente.
+        const allFull = sessions.every(function(s) { return parseInt(s.places_remaining, 10) <= 0; });
+        const fullBanner = allFull
+            ? '<div class="tezdev-event-full"><strong>Cet événement est complet.</strong> Inscrivez-vous sur la liste d\'attente : nous vous préviendrons dès qu\'une place se libère.</div>'
+            : '';
+
+        $grid.html(fullBanner + '<div class="tezdev-sessions-list">' + html + '</div><div id="tezdev-waitlist" class="tezdev-waitlist" hidden></div>');
+
+        // Une seule session et elle est complète : ouvrir directement le formulaire.
+        if (allFull && sessions.length === 1) {
+            $grid.find('.tezdev-waitlist-open').first().trigger('click');
+        }
 
         // Événement avec une seule date disponible : inutile de faire « choisir »
         // à l'internaute. On présélectionne la session et on l'envoie directement
@@ -487,6 +519,106 @@
             $('#tezdev-calendar-title').text('Date de l\'événement');
             $available.trigger('click');
         }
+    }
+
+    // ========== LISTE D'ATTENTE (ÉVÉNEMENTS) ==========
+
+    const SESSION_FULL_MESSAGE = 'Cette session vient d\'être complète. Revenez au choix de la date pour vous inscrire sur la liste d\'attente.';
+    let waitlistSessionId = null;
+
+    function openWaitlistForm(sessionId, sessionLabel) {
+        waitlistSessionId = sessionId || null;
+        const isFutureOnly = !waitlistSessionId;
+
+        const title = isFutureOnly
+            ? 'Être prévenu(e) des prochaines dates'
+            : 'Liste d\'attente — ' + escapeHtml(sessionLabel || '');
+        const intro = isFutureOnly
+            ? 'Laissez vos coordonnées : nous vous écrirons dès qu\'une nouvelle date sera publiée.'
+            : 'Laissez vos coordonnées : nous vous écrirons dès qu\'une place se libère sur cette session.';
+        const consentLabel = isFutureOnly
+            ? 'J\'accepte d\'être informé(e) par email des prochaines dates de cet événement.'
+            : 'Me prévenir aussi des prochaines dates de cet événement.';
+
+        const $box = $('#tezdev-waitlist');
+        $box.html(`
+            <h4 class="tezdev-waitlist-title">${title}</h4>
+            <p class="tezdev-waitlist-intro">${intro}</p>
+            <div class="tezdev-waitlist-fields">
+                <input type="text" name="wl_first_name" placeholder="Prénom *" autocomplete="given-name">
+                <input type="text" name="wl_last_name" placeholder="Nom" autocomplete="family-name">
+                <input type="email" name="wl_email" placeholder="Email *" autocomplete="email">
+                <input type="tel" name="wl_phone" placeholder="Téléphone" autocomplete="tel">
+            </div>
+            <label class="tezdev-waitlist-consent">
+                <input type="checkbox" name="wl_notify_future"> ${consentLabel}
+            </label>
+            <p class="tezdev-waitlist-message" hidden></p>
+            <button type="button" class="tezdev-btn tezdev-waitlist-submit">M'inscrire</button>
+            <p class="tezdev-waitlist-legal">Vos coordonnées servent uniquement à vous prévenir pour cet événement. Chaque email contient un lien de désinscription.</p>
+        `).removeAttr('hidden');
+
+        $box.find('[name="wl_first_name"]').trigger('focus');
+        if ($box[0] && $box[0].scrollIntoView) {
+            $box[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    function submitWaitlist($btn) {
+        const $box = $('#tezdev-waitlist');
+        const $msg = $box.find('.tezdev-waitlist-message');
+        const firstName = $box.find('[name="wl_first_name"]').val().trim();
+        const email = $box.find('[name="wl_email"]').val().trim();
+        const notifyFuture = $box.find('[name="wl_notify_future"]').is(':checked');
+
+        const fail = function(message) {
+            $msg.text(message).removeAttr('hidden');
+        };
+
+        if (!firstName || !validateEmail(email)) {
+            fail('Merci d\'indiquer votre prénom et une adresse email valide.');
+            return;
+        }
+        if (!waitlistSessionId && !notifyFuture) {
+            fail('Cochez la case pour être prévenu(e) des prochaines dates.');
+            return;
+        }
+
+        const defaultText = $btn.text();
+        $btn.prop('disabled', true).text('Envoi...');
+        $msg.attr('hidden', true);
+
+        $.ajax({
+            url: tezdevBooking.ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'tezdev_join_waitlist',
+                nonce: tezdevBooking.nonce,
+                service_id: selectedServices[0].id,
+                session_id: waitlistSessionId || '',
+                first_name: firstName,
+                last_name: $box.find('[name="wl_last_name"]').val().trim(),
+                email: email,
+                phone: $box.find('[name="wl_phone"]').val().trim(),
+                notify_future_events: notifyFuture ? 1 : 0
+            },
+            success: function(response) {
+                if (response && response.success) {
+                    $box.html('<p class="tezdev-waitlist-success">' + escapeHtml(response.message || 'Inscription enregistrée.') + '</p>');
+                    return;
+                }
+                // Une place s'est libérée entre-temps : recharger les sessions pour réserver.
+                if (response && response.error_code === 'SESSION_AVAILABLE') {
+                    loadSessions();
+                }
+                fail((response && response.message) || 'Une erreur est survenue.');
+                $btn.prop('disabled', false).text(defaultText);
+            },
+            error: function() {
+                fail('Erreur de connexion. Veuillez réessayer.');
+                $btn.prop('disabled', false).text(defaultText);
+            }
+        });
     }
 
     // ========== CALENDAR ==========
@@ -779,7 +911,7 @@
                         showConfirmation(response, false);
                         sessionStorage.removeItem('tezdev_selected_services');
                     } else {
-                        let errorMessage = response.message || 'Une erreur est survenue.';
+                        let errorMessage = response.error_code === 'SESSION_FULL' ? SESSION_FULL_MESSAGE : (response.message || 'Une erreur est survenue.');
                         if (response.details && typeof response.details === 'object') {
                             const detailsText = Object.values(response.details).join(', ');
                             if (detailsText) errorMessage += ' (' + detailsText + ')';
@@ -836,7 +968,7 @@
                         editBookingId = null;
                         editToken = null;
                     } else {
-                        let errorMessage = response.message || 'Une erreur est survenue.';
+                        let errorMessage = response.error_code === 'SESSION_FULL' ? SESSION_FULL_MESSAGE : (response.message || 'Une erreur est survenue.');
                         if (response.details && typeof response.details === 'object') {
                             const detailsText = Object.values(response.details).join(', ');
                             if (detailsText) errorMessage += ' (' + detailsText + ')';
@@ -900,7 +1032,7 @@
             data: initData,
             success: function(response) {
                 if (!response.success) {
-                    showError(response.message || 'Erreur lors de l\'initialisation du paiement.');
+                    showError(response.error_code === 'SESSION_FULL' ? SESSION_FULL_MESSAGE : (response.message || 'Erreur lors de l\'initialisation du paiement.'));
                     ctx.$submitBtn.prop('disabled', false).text(ctx.buttonTextDefault);
                     return;
                 }

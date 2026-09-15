@@ -14,7 +14,7 @@ class TezdevAjax {
     public function __construct(TezdevApi $api) {
         $this->api = $api;
 
-        $actions = ['tezdev_get_slots', 'tezdev_get_sessions', 'tezdev_create_booking', 'tezdev_get_booking', 'tezdev_cancel_booking', 'tezdev_update_booking', 'tezdev_init_payment', 'tezdev_confirm_payment'];
+        $actions = ['tezdev_get_slots', 'tezdev_get_sessions', 'tezdev_create_booking', 'tezdev_get_booking', 'tezdev_cancel_booking', 'tezdev_update_booking', 'tezdev_init_payment', 'tezdev_confirm_payment', 'tezdev_join_waitlist'];
 
         foreach ($actions as $action) {
             $method = str_replace('tezdev_', 'ajax_', $action);
@@ -237,6 +237,37 @@ class TezdevAjax {
 
         $result = $this->api->post('/api/public/bookings/init', $data);
         wp_send_json($result);
+    }
+
+    /**
+     * AJAX: Inscription sur la liste d'attente d'un événement
+     * (session complète, ou prochaines dates si aucune session n'est ouverte).
+     */
+    public function ajax_join_waitlist() {
+        check_ajax_referer('tezdev_booking_nonce', 'nonce');
+
+        $serviceId = intval($_POST['service_id'] ?? 0);
+        if (!$serviceId) {
+            wp_send_json(['success' => false, 'message' => 'Service ID requis']);
+        }
+
+        $data = [
+            'first_name' => sanitize_text_field($_POST['first_name'] ?? ''),
+            'last_name' => sanitize_text_field($_POST['last_name'] ?? ''),
+            'email' => sanitize_email($_POST['email'] ?? ''),
+            'phone' => sanitize_text_field($_POST['phone'] ?? ''),
+            // Consentement explicite aux annonces des prochaines dates (case non pré-cochée).
+            'notify_future_events' => !empty($_POST['notify_future_events']) && $_POST['notify_future_events'] !== '0',
+            'source' => tezdev_get_option('site_code', 'website'),
+        ];
+
+        $sessionId = intval($_POST['session_id'] ?? 0);
+        if ($sessionId) {
+            $data['session_id'] = $sessionId;
+        }
+
+        $result = $this->api->post('/api/public/services/' . $serviceId . '/waitlist', $data);
+        wp_send_json($result ?: ['success' => false, 'message' => 'Erreur de connexion à l\'API']);
     }
 
     /**
