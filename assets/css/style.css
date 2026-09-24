@@ -2033,3 +2033,45 @@
         display: none;
     }
 }
+
+/* ===== Promotions ponctuelles ===== */
+.tezdev-service-details .tezdev-service-price--old {
+    text-decoration: line-through;
+    opacity: 0.6;
+    font-weight: 400;
+}
+
+.tezdev-service-details .tezdev-service-price--promo {
+    color: var(--tezdev-nav-btn, #c4837a);
+    font-weight: 700;
+    margin-left: 4px;
+}
+
+.tezdev-service-promo-badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--tezdev-nav-btn, #c4837a);
+    color: var(--tezdev-white, #fff);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.6;
+}
+
+.tezdev-summary-service {
+    flex-wrap: wrap;
+}
+
+.tezdev-summary-price-old {
+    opacity: 0.55;
+    font-weight: 400;
+    margin-right: 4px;
+}
+
+.tezdev-summary-promo-note {
+    flex-basis: 100%;
+    font-size: 0.8rem;
+    color: var(--tezdev-nav-btn, #c4837a);
+    font-weight: 600;
+}

@@ -49,6 +49,34 @@ class TezdevShortcodes {
     }
 
     /**
+     * Prix promo : sans décimales si rond (25), sinon 2 décimales (25,50)
+     */
+    private function formatPromoPrice($price) {
+        return floor($price) == $price ? number_format($price, 0) : number_format($price, 2, ',', ' ');
+    }
+
+    /**
+     * Badge d'une promotion : "Offre d'automne · Nouvelle cliente · jusqu'au 15/10"
+     */
+    private function formatPromoBadge(array $promotion) {
+        $parts = [!empty($promotion['label']) ? $promotion['label'] : 'Promo'];
+
+        if (!empty($promotion['new_customers_only'])) {
+            $parts[] = 'Nouvelle cliente';
+        }
+
+        $today = current_time('Y-m-d');
+        if (!empty($promotion['start_date']) && $promotion['start_date'] > $today) {
+            $parts[] = 'dès le ' . date_i18n('d/m', strtotime($promotion['start_date']));
+        }
+        if (!empty($promotion['end_date'])) {
+            $parts[] = "jusqu'au " . date_i18n('d/m', strtotime($promotion['end_date']));
+        }
+
+        return implode(' · ', $parts);
+    }
+
+    /**
      * Render opening hours sidebar HTML
      */
     private function renderOpeningHours() {
@@ -118,6 +146,11 @@ class TezdevShortcodes {
         $initial = mb_strtoupper(mb_substr($service['name'] ?? '?', 0, 1));
         $bookingType = $service['booking_type'] ?? $service['bookingType'] ?? 'appointment';
         $isEvent = ($bookingType === 'event');
+        // Promotion ponctuelle (renvoyée par l'API seulement si en cours ou à venir)
+        $promotion = (!$isEvent && !empty($service['promotion']) && is_array($service['promotion'])
+            && isset($service['promotion']['promo_price'])
+            && (float) $service['promotion']['promo_price'] < (float) $service['price'])
+            ? $service['promotion'] : null;
 
         ob_start();
         ?>
@@ -140,10 +173,18 @@ class TezdevShortcodes {
                 <?php endif; ?>
                 <?php if (!$isEvent): ?>
                 <div class="tezdev-service-details">
+                    <?php if ($promotion): ?>
+                    <span class="tezdev-service-price tezdev-service-price--old"><?php echo esc_html(number_format((float)$service['price'], 0) . ' ' . $currencySymbol); ?></span>
+                    <span class="tezdev-service-price tezdev-service-price--promo"><?php echo (float)$promotion['promo_price'] <= 0 ? 'Gratuit' : esc_html($this->formatPromoPrice((float)$promotion['promo_price']) . ' ' . $currencySymbol); ?></span>
+                    <?php else: ?>
                     <span class="tezdev-service-price"><?php echo (float)$service['price'] <= 0 ? 'Gratuit' : number_format((float)$service['price'], 0) . ' ' . esc_html($currencySymbol); ?></span>
+                    <?php endif; ?>
                     <span class="tezdev-service-separator">•</span>
                     <span class="tezdev-service-duration"><?php echo esc_html($this->formatDuration($duration)); ?></span>
                 </div>
+                <?php if ($promotion): ?>
+                <span class="tezdev-service-promo-badge"><?php echo esc_html($this->formatPromoBadge($promotion)); ?></span>
+                <?php endif; ?>
                 <?php endif; ?>
             </div>
             <?php if ($bookableOnline): ?>
@@ -152,6 +193,7 @@ class TezdevShortcodes {
                         data-service-name="<?php echo esc_attr($service['name']); ?>"
                         data-service-duration="<?php echo esc_attr($duration); ?>"
                         data-service-price="<?php echo esc_attr($service['price']); ?>"
+                        <?php if ($promotion): ?>data-service-promotion="<?php echo esc_attr(wp_json_encode($promotion)); ?>"<?php endif; ?>
                         data-service-booking-type="<?php echo esc_attr($bookingType); ?>">
                     <?php echo esc_html($isEvent ? 'Réserver' : 'Choisir'); ?>
                 </button>

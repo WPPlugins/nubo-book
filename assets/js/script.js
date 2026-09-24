@@ -32,10 +32,41 @@
             && (selectedServices[0].booking_type === 'event');
     }
 
+    // La promotion du service s'applique-t-elle à la date de RDV choisie ?
+    // Les promos "nouvelle cliente" ne sont pas appliquées ici (le client n'est
+    // connu qu'à la validation) : l'API les applique à la création du RDV.
+    function isPromotionApplicable(s) {
+        const p = s.promotion;
+        if (!p || !selectedDate || p.new_customers_only) {
+            return false;
+        }
+        const day = String(selectedDate);
+        return (!p.start_date || day >= p.start_date) && (!p.end_date || day <= p.end_date);
+    }
+
+    // Promo "nouvelle cliente" couvrant la date choisie (affichée à titre indicatif).
+    function isNewCustomerPromotionOnDate(s) {
+        const p = s.promotion;
+        if (!p || !selectedDate || !p.new_customers_only) {
+            return false;
+        }
+        const day = String(selectedDate);
+        return (!p.start_date || day >= p.start_date) && (!p.end_date || day <= p.end_date);
+    }
+
+    // Prix unitaire effectif (promo comprise si applicable à la date choisie).
+    function getUnitPrice(s) {
+        const base = parseFloat(s.price) || 0;
+        if (isPromotionApplicable(s)) {
+            return Math.min(base, parseFloat(s.promotion.promo_price) || 0);
+        }
+        return base;
+    }
+
     // Montant total de la sélection courante (quantités incluses).
     function getSelectedTotalPrice() {
         return selectedServices.reduce(
-            (total, s) => total + (parseFloat(s.price) || 0) * (s.quantity || 1),
+            (total, s) => total + getUnitPrice(s) * (s.quantity || 1),
             0
         );
     }
@@ -82,6 +113,8 @@
                 name: $btn.data('service-name'),
                 duration: $btn.data('service-duration'),
                 price: $btn.data('service-price'),
+                // jQuery .data() parse automatiquement l'attribut JSON
+                promotion: $btn.data('service-promotion') || null,
                 booking_type: bookingType,
                 quantity: 1
             };
@@ -784,16 +817,28 @@
             : '';
 
         const totalDuration = selectedServices.reduce((total, s) => total + (s.duration * s.quantity), 0);
-        const totalPrice = selectedServices.reduce((total, s) => total + (parseFloat(s.price) * s.quantity), 0);
+        const totalPrice = getSelectedTotalPrice();
 
         // Liste services : premier en titre principal, suivants en sous-ligne
         const servicesHtml = selectedServices.map(s => {
             const qty = s.quantity > 1 ? ' (x' + s.quantity + ')' : '';
-            const linePrice = formatPrice(parseFloat(s.price) * s.quantity);
+            const basePrice = (parseFloat(s.price) || 0) * s.quantity;
+            const unitPrice = getUnitPrice(s) * s.quantity;
+            const promoLabel = s.promotion && s.promotion.label ? s.promotion.label : 'Promo';
+            let priceHtml = formatPrice(basePrice);
+            let promoNote = '';
+            if (unitPrice < basePrice) {
+                priceHtml = `<s class="tezdev-summary-price-old">${formatPrice(basePrice)}</s> ${formatPrice(unitPrice)}`;
+                promoNote = `<span class="tezdev-summary-promo-note">${escapeHtml(promoLabel)}</span>`;
+            } else if (isNewCustomerPromotionOnDate(s)) {
+                const newPrice = Math.min(basePrice, (parseFloat(s.promotion.promo_price) || 0) * s.quantity);
+                promoNote = `<span class="tezdev-summary-promo-note">${escapeHtml(promoLabel)} : ${formatPrice(newPrice)} pour une première visite (appliqué automatiquement)</span>`;
+            }
             return `
                 <div class="tezdev-summary-service">
                     <span class="tezdev-summary-service-name">${escapeHtml(s.name)}${qty}</span>
-                    <span class="tezdev-summary-service-price">${linePrice}</span>
+                    <span class="tezdev-summary-service-price">${priceHtml}</span>
+                    ${promoNote}
                 </div>
             `;
         }).join('');
