@@ -183,6 +183,11 @@
     function initBookingPage() {
         if (!$('.tezdev-booking-page').length) return;
 
+        // Retour d'un paiement redirige (TWINT) : on finalise la reservation au
+        // lieu de reafficher le tunnel. Les listeners restent branches pour
+        // permettre un nouvel essai si la confirmation echoue.
+        const resumingPayment = resumeRedirectedPayment();
+
         // Check edit mode (modification of existing booking)
         const modificationData = sessionStorage.getItem('tezdev_booking_modification');
         const editModeData = sessionStorage.getItem('tezdev_edit_mode');
@@ -258,7 +263,10 @@
         if (storedServices) {
             try {
                 selectedServices = JSON.parse(storedServices);
-                if (selectedServices && selectedServices.length > 0) {
+                // selectedServices sert aussi au recapitulatif de confirmation :
+                // on le recharge toujours, mais sans rouvrir le tunnel quand un
+                // paiement redirige est en cours de verification.
+                if (selectedServices && selectedServices.length > 0 && !resumingPayment) {
                     showSelectedServices();
                     showStep2();
                     if (isEventBooking()) {
@@ -1049,6 +1057,84 @@
     let stripeInstance = null;
     let stripeElements = null;
 
+    // PaymentIntent en cours, conserve le temps d'un aller-retour vers TWINT.
+    const PAYMENT_PENDING_KEY = 'tezdev_pending_payment_intent';
+
+    // Parametres ajoutes par Stripe sur le return_url : ils ne doivent pas
+    // rester dans l'URL apres traitement (un rechargement rejouerait la reprise).
+    const STRIPE_RETURN_PARAMS = ['payment_intent', 'payment_intent_client_secret', 'redirect_status', 'source_redirect_slug'];
+
+    /**
+     * URL de retour apres un paiement redirige : la page de reservation
+     * courante, debarrassee d'un eventuel retour precedent.
+     */
+    function buildPaymentReturnUrl() {
+        const url = new URL(window.location.href);
+        STRIPE_RETURN_PARAMS.forEach(function(param) {
+            url.searchParams.delete(param);
+        });
+        return url.toString();
+    }
+
+    /**
+     * Reprise du flux apres le retour de TWINT : Stripe ajoute payment_intent
+     * et redirect_status a l'URL. Le payload de la reservation est stocke
+     * cote Booking API (BookingPayment), la confirmation suffit donc a creer
+     * le rendez-vous. Le webhook payment_intent.succeeded reste le filet de
+     * securite si le client ne revient jamais sur la page.
+     */
+    function resumeRedirectedPayment() {
+        const params = new URLSearchParams(window.location.search);
+        const paymentIntentId = params.get('payment_intent') || sessionStorage.getItem(PAYMENT_PENDING_KEY);
+        const redirectStatus = params.get('redirect_status');
+
+        if (!paymentIntentId || !params.get('payment_intent')) {
+            return false;
+        }
+
+        // Nettoyer l'URL : la reprise ne doit pas etre rejouee au rechargement.
+        window.history.replaceState({}, document.title, buildPaymentReturnUrl());
+
+        if (redirectStatus === 'failed') {
+            sessionStorage.removeItem(PAYMENT_PENDING_KEY);
+            showError('Le paiement a été refusé ou annulé. Vous pouvez réessayer.');
+            return false;
+        }
+
+        hideSteps();
+        $('#tezdev-payment-status').remove();
+        $('.tezdev-booking-page').prepend(
+            '<div id="tezdev-payment-status" class="tezdev-step"><p>Vérification du paiement en cours…</p></div>'
+        );
+
+        $.ajax({
+            url: tezdevBooking.ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'tezdev_confirm_payment',
+                nonce: tezdevBooking.nonce,
+                payment_intent_id: paymentIntentId
+            },
+            success: function(response) {
+                $('#tezdev-payment-status').remove();
+                sessionStorage.removeItem(PAYMENT_PENDING_KEY);
+
+                if (response.success) {
+                    showConfirmation(response, false);
+                    sessionStorage.removeItem('tezdev_selected_services');
+                } else {
+                    showError(response.message || 'La réservation n\'a pas pu être finalisée. Contactez-nous.');
+                }
+            },
+            error: function() {
+                $('#tezdev-payment-status').remove();
+                showError('Erreur de connexion lors de la vérification du paiement. Veuillez nous contacter.');
+            }
+        });
+
+        return true;
+    }
+
     function startPaymentFlow(ctx) {
         const initData = {
             action: 'tezdev_init_payment',
@@ -1156,8 +1242,16 @@
         $payBtn.prop('disabled', true).text('Paiement en cours...');
         $('#tezdev-payment-error').hide();
 
+        // TWINT impose une sortie de page (redirection vers l'app mobile ou QR
+        // code sur desktop) : Stripe exige donc un return_url. La carte reste
+        // traitee sur place grace a redirect: 'if_required'.
+        sessionStorage.setItem(PAYMENT_PENDING_KEY, initResponse.payment_intent_id);
+
         stripeInstance.confirmPayment({
             elements: stripeElements,
+            confirmParams: {
+                return_url: buildPaymentReturnUrl()
+            },
             redirect: 'if_required'
         }).then(function(result) {
             if (result.error) {
@@ -1179,6 +1273,7 @@
                     if (response.success) {
                         $('#tezdev-step-payment').hide();
                         showConfirmation(response, false);
+                        sessionStorage.removeItem(PAYMENT_PENDING_KEY);
                         sessionStorage.removeItem('tezdev_selected_services');
                     } else {
                         $('#tezdev-payment-error').text(response.message || 'Réservation impossible.').show();
