@@ -23,6 +23,41 @@ function tezdev_get_option($key, $default = '') {
 }
 
 /**
+ * Nettoie la liste des participants d'une réservation d'événement multi-places.
+ *
+ * Seules les clés first_name et email sont conservées ; les entrées sans
+ * prénom sont ignorées. La validation métier (nombre max, format) est faite
+ * par l'API.
+ *
+ * @param mixed $raw Tableau décodé depuis le JSON client
+ * @return array Liste de participants nettoyée
+ */
+function tezdev_sanitize_participants($raw) {
+    if (!is_array($raw)) {
+        return [];
+    }
+
+    $clean = [];
+    foreach ($raw as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+
+        $firstName = sanitize_text_field($item['first_name'] ?? '');
+        if ($firstName === '') {
+            continue;
+        }
+
+        $clean[] = [
+            'first_name' => $firstName,
+            'email' => sanitize_email($item['email'] ?? ''),
+        ];
+    }
+
+    return $clean;
+}
+
+/**
  * Sanitize le panier de services reçu via $_POST (JSON décodé).
  *
  * Chaque élément est filtré sur une liste blanche de clés, chacune castée

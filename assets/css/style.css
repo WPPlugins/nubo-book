@@ -714,6 +714,53 @@
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
 }
 
+/* Événement multi-places : nombre de places + autres participants */
+.tezdev-seats {
+    margin-bottom: 20px;
+}
+
+.tezdev-seats[hidden] {
+    display: none;
+}
+
+.tezdev-seats-count {
+    max-width: 220px;
+    margin-bottom: 16px;
+}
+
+.tezdev-seats-count select {
+    width: 100%;
+    padding: 12px 15px;
+    border: 2px solid #9ca3af;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    background: #fff;
+    box-sizing: border-box;
+}
+
+.tezdev-seats-count select:focus {
+    outline: none;
+    border-color: var(--tezdev-primary);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.tezdev-participants-title {
+    margin: 0 0 4px;
+    font-weight: 600;
+    color: var(--tezdev-text);
+    font-size: 0.95rem;
+}
+
+.tezdev-participants-hint {
+    margin: 0 0 14px;
+    color: #6b7280;
+    font-size: 0.85rem;
+}
+
+.tezdev-participant .tezdev-form-group label {
+    font-size: 0.9rem;
+}
+
 /* Recapitulatif - carte elegante au-dessus du formulaire */
 .tezdev-form-summary {
     /* Teinte très légère de la couleur principale du site */

@@ -4,7 +4,7 @@ Tags: booking, reservation, appointment, scheduling
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.0
+Stable tag: 2.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,6 +104,11 @@ Yes, a free account lets you get started. Paid plans are available for additiona
 3. The booking summary and the customer details form
 
 == Changelog ==
+
+= 2.10.0 =
+* Events: book several seats at once, with a single payment
+* Events: first name and optional email for each participant
+* Events: number of seats limited to the seats left in the session
 
 = 2.9.0 =
 * Payments: TWINT accepted for sites charging in Swiss francs (CHF)

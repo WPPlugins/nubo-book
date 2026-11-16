@@ -111,6 +111,7 @@ class TezdevAjax {
             if (!empty($_POST['service_id'])) {
                 $data['service_id'] = intval($_POST['service_id']);
             }
+            $this->add_event_seats($data);
         }
 
         error_log(sprintf(
@@ -233,6 +234,7 @@ class TezdevAjax {
             if (!empty($_POST['service_id'])) {
                 $data['service_id'] = intval($_POST['service_id']);
             }
+            $this->add_event_seats($data);
         }
 
         $result = $this->api->post('/api/public/bookings/init', $data);
@@ -285,5 +287,18 @@ class TezdevAjax {
             'payment_intent_id' => $paymentIntentId,
         ]);
         wp_send_json($result);
+    }
+
+    /**
+     * Événement multi-places : ajoute le nombre de places et les autres
+     * participants (hors réservant) au payload envoyé à l'API.
+     */
+    private function add_event_seats(array &$data) {
+        $data['seats'] = max(1, intval($_POST['seats'] ?? 1));
+
+        if (!empty($_POST['participants'])) {
+            $participants = json_decode(wp_unslash($_POST['participants']), true);
+            $data['participants'] = tezdev_sanitize_participants($participants);
+        }
     }
 }

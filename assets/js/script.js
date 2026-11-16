@@ -22,6 +22,7 @@
     let selectedTime = null;
     let selectedSessionId = null; // réservation d'événement : id de la session choisie
     let selectedSessionLocation = ''; // adresse / lieu de la session choisie (facultatif)
+    let selectedSessionRemaining = 1; // places restantes sur la session choisie
     let currentWeekStart = new Date();
     let availabilityData = {};
 
@@ -357,6 +358,7 @@
 
             selectedSessionId = $(this).data('session-id');
             selectedSessionLocation = String($(this).data('location') || '');
+            selectedSessionRemaining = parseInt($(this).data('remaining'), 10) || 1;
             selectedDate = String($(this).data('date'));
             selectedTime = String($(this).data('start'));
 
@@ -379,6 +381,11 @@
             $('#tezdev-selected-time').val(selectedTime);
 
             showStep3();
+        });
+
+        // Événement : changement du nombre de places
+        $(document).on('change', '#tezdev-seats', function() {
+            setEventSeats(parseInt($(this).val(), 10) || 1);
         });
 
         // Form submission
@@ -431,12 +438,95 @@
 
     function showStep3() {
         $('#tezdev-step-3').show();
+        initSeatsBlock();
         // Libellé du bouton : paiement uniquement si un montant est dû
         if (!isEditingMode) {
             $('#tezdev-step-3 .tezdev-btn-submit').text(getSubmitButtonLabel());
         }
         updateSummary();
         $('html, body').animate({ scrollTop: $('#tezdev-step-3').offset().top - 50 }, 300);
+    }
+
+    // ========== PLACES MULTIPLES (ÉVÉNEMENTS) ==========
+
+    // Affiche le sélecteur de places pour un événement (1 place par défaut),
+    // le masque pour un RDV classique ou en mode modification.
+    function initSeatsBlock() {
+        const $block = $('#tezdev-seats-block');
+        if (!isEventBooking() || isEditingMode) {
+            $block.prop('hidden', true);
+            $('#tezdev-participants').empty();
+            return;
+        }
+
+        // Limite = places restantes de la session choisie.
+        const max = Math.max(1, selectedSessionRemaining);
+        let options = '';
+        for (let i = 1; i <= max; i++) {
+            options += '<option value="' + i + '">' + i + ' place' + (i > 1 ? 's' : '') + '</option>';
+        }
+        $('#tezdev-seats').html(options).val('1');
+        $block.prop('hidden', false);
+        setEventSeats(1);
+    }
+
+    // Applique le nombre de places : quantité du service (prix = prix x places),
+    // champs des autres participants, récapitulatif et libellé du bouton.
+    function setEventSeats(seats) {
+        if (!isEventBooking()) return;
+
+        selectedServices[0].quantity = seats;
+        renderParticipantFields(seats - 1);
+        updateSummary();
+        $('#tezdev-step-3 .tezdev-btn-submit').text(getSubmitButtonLabel());
+    }
+
+    // Un bloc prénom + email par participant en plus du réservant. Les valeurs
+    // déjà saisies sont conservées quand on change le nombre de places.
+    function renderParticipantFields(count) {
+        const $container = $('#tezdev-participants');
+        const previous = collectParticipants();
+
+        if (count <= 0) {
+            $container.empty();
+            return;
+        }
+
+        let html = '<p class="tezdev-participants-title">Autres participants</p>'
+            + '<p class="tezdev-participants-hint">Vous êtes le participant 1. Indiquez le prénom des autres participants ; l\'email est facultatif (utile pour recevoir les informations après l\'événement).</p>';
+
+        for (let i = 0; i < count; i++) {
+            const p = previous[i] || {};
+            const n = i + 2;
+            html += `
+                <div class="tezdev-form-row tezdev-participant">
+                    <div class="tezdev-form-group">
+                        <label for="tezdev-participant-${n}-firstname">Prénom participant ${n} *</label>
+                        <input type="text" id="tezdev-participant-${n}-firstname" class="tezdev-participant-firstname" value="${escapeHtml(p.first_name || '')}" required>
+                    </div>
+                    <div class="tezdev-form-group">
+                        <label for="tezdev-participant-${n}-email">Email participant ${n}</label>
+                        <input type="email" id="tezdev-participant-${n}-email" class="tezdev-participant-email" value="${escapeHtml(p.email || '')}">
+                    </div>
+                </div>
+            `;
+        }
+
+        $container.html(html);
+    }
+
+    // Lit les champs des autres participants (hors réservant).
+    function collectParticipants() {
+        return $('#tezdev-participants .tezdev-participant').map(function() {
+            return {
+                first_name: $(this).find('.tezdev-participant-firstname').val().trim(),
+                email: $(this).find('.tezdev-participant-email').val().trim()
+            };
+        }).get();
+    }
+
+    function getSelectedSeats() {
+        return isEventBooking() ? (parseInt($('#tezdev-seats').val(), 10) || 1) : 1;
     }
 
     function hideSteps() {
@@ -525,7 +615,8 @@
                      data-start="${escapeHtml(start)}"
                      data-price="${escapeHtml(String(sessionPrice))}"
                      data-duration="${escapeHtml(String(durationMin))}"
-                     data-location="${escapeHtml(sessionLocation)}">
+                     data-location="${escapeHtml(sessionLocation)}"
+                     data-remaining="${isFull ? 0 : remaining}">
                     <div class="tezdev-session-info">
                         <span class="tezdev-session-date">${escapeHtml(formattedDate)}</span>
                         <span class="tezdev-session-time">${escapeHtml(start)} - ${escapeHtml(end)}</span>
@@ -824,12 +915,17 @@
             : dayData.booking_mode === 'on_site' ? ' (cabinet)'
             : '';
 
-        const totalDuration = selectedServices.reduce((total, s) => total + (s.duration * s.quantity), 0);
+        // Événement : la quantité = nombre de places, la durée ne se multiplie pas.
+        const totalDuration = isEventBooking()
+            ? (selectedServices[0].duration || 0)
+            : selectedServices.reduce((total, s) => total + (s.duration * s.quantity), 0);
         const totalPrice = getSelectedTotalPrice();
 
         // Liste services : premier en titre principal, suivants en sous-ligne
         const servicesHtml = selectedServices.map(s => {
-            const qty = s.quantity > 1 ? ' (x' + s.quantity + ')' : '';
+            const qty = s.quantity > 1
+                ? (s.booking_type === 'event' ? ' (' + s.quantity + ' places)' : ' (x' + s.quantity + ')')
+                : '';
             const basePrice = (parseFloat(s.price) || 0) * s.quantity;
             const unitPrice = getUnitPrice(s) * s.quantity;
             const promoLabel = s.promotion && s.promotion.label ? s.promotion.label : 'Promo';
@@ -924,6 +1020,19 @@
                 return;
             }
 
+            const seats = getSelectedSeats();
+            const participants = collectParticipants();
+            if (participants.some(p => !p.first_name)) {
+                showError('Veuillez indiquer le prénom de chaque participant.');
+                $submitBtn.prop('disabled', false).text(buttonTextDefault);
+                return;
+            }
+            if (participants.some(p => p.email && !validateEmail(p.email))) {
+                showError('L\'email d\'un participant n\'est pas valide.');
+                $submitBtn.prop('disabled', false).text(buttonTextDefault);
+                return;
+            }
+
             // Événement PAYANT avec Stripe actif : passer par le flux de paiement
             // (init -> confirm) en transmettant session_id. La réservation de la
             // session est créée côté API à la confirmation du paiement.
@@ -933,6 +1042,8 @@
                     services: services,
                     session_id: selectedSessionId,
                     service_id: selectedServices[0].id,
+                    seats: seats,
+                    participants: participants,
                     date: selectedDate,
                     time: selectedTime,
                     first_name: firstName,
@@ -954,6 +1065,8 @@
                     nonce: tezdevBooking.nonce,
                     service_id: selectedServices[0].id,
                     session_id: selectedSessionId,
+                    seats: seats,
+                    participants: JSON.stringify(participants),
                     first_name: firstName,
                     last_name: lastName,
                     email: email,
@@ -1155,6 +1268,8 @@
             if (ctx.service_id) {
                 initData.service_id = ctx.service_id;
             }
+            initData.seats = ctx.seats || 1;
+            initData.participants = JSON.stringify(ctx.participants || []);
         }
 
         $.ajax({

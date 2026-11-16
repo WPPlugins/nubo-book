@@ -444,6 +444,15 @@ class TezdevShortcodes {
                         </div>
                     </div>
 
+                    <!-- Événement : réservation de plusieurs places en un seul paiement -->
+                    <div class="tezdev-seats" id="tezdev-seats-block" hidden>
+                        <div class="tezdev-form-group tezdev-seats-count">
+                            <label for="tezdev-seats">Nombre de places</label>
+                            <select id="tezdev-seats" name="seats"></select>
+                        </div>
+                        <div class="tezdev-participants" id="tezdev-participants"></div>
+                    </div>
+
                     <button type="submit" class="tezdev-btn tezdev-btn-submit">
                         Confirmer la réservation
                     </button>
