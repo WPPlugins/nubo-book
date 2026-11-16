@@ -728,14 +728,21 @@
     margin-bottom: 16px;
 }
 
+/* !important : certains thèmes imposent une hauteur fixe aux select, ce qui coupait le texte */
 .tezdev-seats-count select {
-    width: 100%;
-    padding: 12px 15px;
-    border: 2px solid #9ca3af;
-    border-radius: 8px;
-    font-size: 0.95rem;
-    background: #fff;
-    box-sizing: border-box;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 48px !important;
+    line-height: 1.4 !important;
+    padding: 10px 40px 10px 15px !important;
+    border: 2px solid #9ca3af !important;
+    border-radius: 8px !important;
+    font-size: 0.95rem !important;
+    color: var(--tezdev-text) !important;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 15px center !important;
+    box-sizing: border-box !important;
+    -webkit-appearance: none;
+    appearance: none;
 }
 
 .tezdev-seats-count select:focus {
