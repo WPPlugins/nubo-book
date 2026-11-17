@@ -4,7 +4,7 @@ Tags: booking, reservation, appointment, scheduling
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.11.0
+Stable tag: 2.11.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,6 +104,12 @@ Yes, a free account lets you get started. Paid plans are available for additiona
 3. The booking summary and the customer details form
 
 == Changelog ==
+
+= 2.11.1 =
+* Mobile: 3-day calendar with no skipped days, navigation arrows inside the card
+* Mobile: category tabs wrap onto several lines, more compact service cards
+* Mobile: event dates no longer push the Book button out of the card
+* Events: collapsible participant forms, one open at a time
 
 = 2.11.0 =
 * Events: first name, last name, email and phone required for each participant

@@ -309,17 +309,36 @@
             }
         });
 
-        // Week navigation
+        // Navigation : 7 jours sur ordinateur, 3 jours ouverts sur mobile
         $(document).on('click', '.tezdev-prev-week', function() {
             if ($(this).prop('disabled')) return;
-            currentWeekStart.setDate(currentWeekStart.getDate() - 7);
+            if (isMobileCalendar()) {
+                currentWeekStart = shiftOpenDays(currentWeekStart, -MOBILE_CALENDAR_DAYS);
+            } else {
+                currentWeekStart.setDate(currentWeekStart.getDate() - 7);
+            }
             loadAvailability();
         });
 
         $(document).on('click', '.tezdev-next-week', function() {
-            currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+            if (isMobileCalendar() && lastRenderedDay) {
+                // Reprend au lendemain du dernier jour affiché : aucun jour sauté
+                currentWeekStart = new Date(lastRenderedDay);
+                currentWeekStart.setDate(currentWeekStart.getDate() + 1);
+            } else {
+                currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+            }
             loadAvailability();
         });
+
+        // Passage ordinateur <-> mobile (rotation, redimensionnement) : on réaffiche
+        if (window.matchMedia) {
+            const mq = window.matchMedia(MOBILE_CALENDAR_QUERY);
+            const onChange = function() {
+                if (Object.keys(availabilityData || {}).length) renderCalendarColumns();
+            };
+            mq.addEventListener ? mq.addEventListener('change', onChange) : mq.addListener(onChange);
+        }
 
         // Slot selection
         $(document).on('click', '.tezdev-slot', function() {
@@ -491,6 +510,8 @@
         { key: 'phone', label: 'Téléphone', type: 'tel', autocomplete: 'tel' }
     ];
 
+    // Liste compacte : une carte repliable par participant, une seule ouverte
+    // à la fois. Une carte complète affiche le nom saisi et une coche.
     function renderParticipantFields(count) {
         const $container = $('#tezdev-participants');
         const previous = collectParticipants();
@@ -501,27 +522,100 @@
         }
 
         let html = '<p class="tezdev-participants-title">Autres participants</p>'
-            + '<p class="tezdev-participants-hint">Vous êtes le participant 1. Indiquez le prénom, le nom, l\'email et le téléphone de chaque autre participant.</p>';
+            + '<p class="tezdev-participants-hint">Vous êtes le participant 1. Tous les champs sont obligatoires.</p>';
 
         for (let i = 0; i < count; i++) {
             const p = previous[i] || {};
             const n = i + 2;
             const fields = PARTICIPANT_FIELDS.map(f => `
-                    <div class="tezdev-form-group">
-                        <label for="tezdev-participant-${n}-${f.key}">${f.label} *</label>
-                        <input type="${f.type}" id="tezdev-participant-${n}-${f.key}" data-field="${f.key}" value="${escapeHtml(p[f.key] || '')}" autocomplete="off" required>
-                    </div>`).join('');
+                        <div class="tezdev-participant-field tezdev-participant-field--${f.key}">
+                            <label class="tezdev-sr-only" for="tezdev-participant-${n}-${f.key}">${f.label} participant ${n}</label>
+                            <input type="${f.type}" id="tezdev-participant-${n}-${f.key}" data-field="${f.key}" value="${escapeHtml(p[f.key] || '')}" placeholder="${f.label} *" autocomplete="off" required>
+                        </div>`).join('');
             html += `
-                <fieldset class="tezdev-participant">
-                    <legend>Participant ${n}</legend>
-                    <div class="tezdev-participant-grid">${fields}
+                <div class="tezdev-participant" data-index="${i}">
+                    <button type="button" class="tezdev-participant-toggle" aria-expanded="false" aria-controls="tezdev-participant-${n}-body">
+                        <span class="tezdev-participant-label">Participant ${n}</span>
+                        <span class="tezdev-participant-name"></span>
+                        <span class="tezdev-participant-status"></span>
+                    </button>
+                    <div class="tezdev-participant-body" id="tezdev-participant-${n}-body">
+                        <div class="tezdev-participant-grid">${fields}
+                        </div>
                     </div>
-                </fieldset>
+                </div>
             `;
         }
 
         $container.html(html);
+        $container.find('.tezdev-participant').each(function() {
+            refreshParticipantHeader($(this));
+        });
+        openParticipant(firstIncompleteParticipant());
     }
+
+    // Problème éventuel sur un participant ('' si la fiche est complète et valide).
+    function participantProblem(p, label) {
+        if (!p.first_name || !p.last_name || !p.email || !p.phone) {
+            return 'Veuillez renseigner le prénom, le nom, l\'email et le téléphone du ' + label + '.';
+        }
+        if (!validateEmail(p.email)) return 'L\'email du ' + label + ' n\'est pas valide.';
+        if (!validatePhone(p.phone)) return 'Le téléphone du ' + label + ' n\'est pas valide.';
+        return '';
+    }
+
+    function readParticipant($card) {
+        const p = {};
+        $card.find('[data-field]').each(function() {
+            p[$(this).data('field')] = $(this).val().trim();
+        });
+        return p;
+    }
+
+    function refreshParticipantHeader($card) {
+        const p = readParticipant($card);
+        const complete = participantProblem(p, '') === '';
+        const name = [p.first_name, p.last_name].filter(Boolean).join(' ');
+        $card.toggleClass('is-complete', complete);
+        $card.find('.tezdev-participant-name').text(name);
+        $card.find('.tezdev-participant-status').text(complete ? '✓' : 'À compléter');
+    }
+
+    // Ouvre une seule carte (index), referme les autres.
+    function openParticipant(index) {
+        $('#tezdev-participants .tezdev-participant').each(function() {
+            const isTarget = parseInt($(this).data('index'), 10) === index;
+            $(this).toggleClass('is-open', isTarget);
+            $(this).find('.tezdev-participant-toggle').attr('aria-expanded', isTarget ? 'true' : 'false');
+        });
+    }
+
+    function firstIncompleteParticipant() {
+        const $incomplete = $('#tezdev-participants .tezdev-participant').not('.is-complete').first();
+        return $incomplete.length ? parseInt($incomplete.data('index'), 10) : -1;
+    }
+
+    $(document).on('click', '.tezdev-participant-toggle', function() {
+        const $card = $(this).closest('.tezdev-participant');
+        openParticipant($card.hasClass('is-open') ? -1 : parseInt($card.data('index'), 10));
+    });
+
+    $(document).on('input', '.tezdev-participant [data-field]', function() {
+        refreshParticipantHeader($(this).closest('.tezdev-participant'));
+    });
+
+    // Fiche complète et on quitte son dernier champ : on passe à la suivante.
+    $(document).on('change', '.tezdev-participant [data-field]', function() {
+        const $card = $(this).closest('.tezdev-participant');
+        refreshParticipantHeader($card);
+        if ($card.hasClass('is-complete') && $(this).is($card.find('[data-field]').last())) {
+            const next = firstIncompleteParticipant();
+            openParticipant(next);
+            if (next >= 0) {
+                $('#tezdev-participants .tezdev-participant').eq(next).find('[data-field]').first().trigger('focus');
+            }
+        }
+    });
 
     // Lit les champs des autres participants (hors réservant).
     function collectParticipants() {
@@ -820,10 +914,46 @@
         updateCalendarTitle();
     }
 
+    // ========== CALENDRIER MOBILE ==========
+    const MOBILE_CALENDAR_QUERY = '(max-width: 600px)';
+    const MOBILE_CALENDAR_DAYS = 3;
+    let lastRenderedDay = null;
+
+    function isMobileCalendar() {
+        return !!(window.matchMedia && window.matchMedia(MOBILE_CALENDAR_QUERY).matches);
+    }
+
+    function isClosedWeekday(date) {
+        const closedDaysJS = (tezdevBooking.closedDays || []).map(d => d === 7 ? 0 : d);
+        return closedDaysJS.includes(date.getDay());
+    }
+
+    // Décale une date de N jours OUVERTS (jours fermés de la semaine ignorés),
+    // sans jamais revenir avant aujourd'hui.
+    function shiftOpenDays(from, count) {
+        const date = new Date(from);
+        const step = count < 0 ? -1 : 1;
+        let remaining = Math.abs(count);
+        let guard = 0;
+        while (remaining > 0 && guard < 60) {
+            date.setDate(date.getDate() + step);
+            if (!isClosedWeekday(date)) remaining--;
+            guard++;
+        }
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return date < today ? today : date;
+    }
+
     function updateCalendarTitle() {
         const months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-        const endWeek = new Date(currentWeekStart);
-        endWeek.setDate(endWeek.getDate() + 6);
+        // Fin de la période affichée (connue après le rendu des colonnes)
+        let endWeek = new Date(currentWeekStart);
+        if (lastRenderedDay && lastRenderedDay >= currentWeekStart) {
+            endWeek = new Date(lastRenderedDay);
+        } else {
+            endWeek.setDate(endWeek.getDate() + (isMobileCalendar() ? MOBILE_CALENDAR_DAYS - 1 : 6));
+        }
 
         const startMonth = months[currentWeekStart.getMonth()];
         const endMonth = months[endWeek.getMonth()];
@@ -843,8 +973,9 @@
         const closedDays = tezdevBooking.closedDays || [];
         const closedDaysJS = closedDays.map(d => d === 7 ? 0 : d);
 
+        const maxDays = isMobileCalendar() ? MOBILE_CALENDAR_DAYS : 7;
         const openDays = [];
-        for (let i = 0; i < 14 && openDays.length < 7; i++) {
+        for (let i = 0; i < 14 && openDays.length < maxDays; i++) {
             const date = new Date(currentWeekStart);
             date.setDate(date.getDate() + i);
             const dateStr = formatDate(date);
@@ -855,7 +986,10 @@
             }
         }
 
-        openDays.forEach(function(date, index) {
+        lastRenderedDay = openDays.length ? openDays[openDays.length - 1] : null;
+        updateCalendarTitle();
+
+        openDays.forEach(function(date) {
             const dateStr = formatDate(date);
             const dayName = days[date.getDay()];
             const dayNumber = date.getDate();
@@ -879,10 +1013,8 @@
                 slotsHtml = '<div class="tezdev-no-slots-day"></div>';
             }
 
-            const mobileHiddenClass = index >= 5 ? ' tezdev-mobile-hidden' : '';
-
             $grid.append(`
-                <div class="tezdev-calendar-column${mobileHiddenClass}" data-date="${dateStr}">
+                <div class="tezdev-calendar-column" data-date="${dateStr}">
                     <div class="tezdev-column-header">
                         <div class="tezdev-day-number">${dayNumber}</div>
                         <div class="tezdev-day-name">${dayName}</div>
@@ -1038,16 +1170,18 @@
 
             const seats = getSelectedSeats();
             const participants = collectParticipants();
-            const participantError = participants.reduce((err, p, i) => {
-                if (err) return err;
-                const label = 'participant ' + (i + 2);
-                if (!p.first_name || !p.last_name || !p.email || !p.phone) {
-                    return 'Veuillez renseigner le prénom, le nom, l\'email et le téléphone du ' + label + '.';
+            let participantError = '';
+            participants.some(function(p, i) {
+                participantError = participantProblem(p, 'participant ' + (i + 2));
+                if (participantError) {
+                    // Ouvre la fiche en défaut pour que l'erreur soit visible
+                    openParticipant(i);
+                    $('#tezdev-participants .tezdev-participant').eq(i).find('[data-field]').filter(function() {
+                        return !$(this).val().trim();
+                    }).first().trigger('focus');
                 }
-                if (!validateEmail(p.email)) return 'L\'email du ' + label + ' n\'est pas valide.';
-                if (!validatePhone(p.phone)) return 'Le téléphone du ' + label + ' n\'est pas valide.';
-                return '';
-            }, '');
+                return !!participantError;
+            });
             if (participantError) {
                 showError(participantError);
                 $submitBtn.prop('disabled', false).text(buttonTextDefault);
