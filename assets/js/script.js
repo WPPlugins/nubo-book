@@ -481,8 +481,16 @@
         $('#tezdev-step-3 .tezdev-btn-submit').text(getSubmitButtonLabel());
     }
 
-    // Un bloc prénom + email par participant en plus du réservant. Les valeurs
-    // déjà saisies sont conservées quand on change le nombre de places.
+    // Une fiche (prénom, nom, email, téléphone, tous obligatoires) par
+    // participant en plus du réservant. Les valeurs déjà saisies sont
+    // conservées quand on change le nombre de places.
+    const PARTICIPANT_FIELDS = [
+        { key: 'first_name', label: 'Prénom', type: 'text', autocomplete: 'given-name' },
+        { key: 'last_name', label: 'Nom', type: 'text', autocomplete: 'family-name' },
+        { key: 'email', label: 'Email', type: 'email', autocomplete: 'email' },
+        { key: 'phone', label: 'Téléphone', type: 'tel', autocomplete: 'tel' }
+    ];
+
     function renderParticipantFields(count) {
         const $container = $('#tezdev-participants');
         const previous = collectParticipants();
@@ -493,22 +501,22 @@
         }
 
         let html = '<p class="tezdev-participants-title">Autres participants</p>'
-            + '<p class="tezdev-participants-hint">Vous êtes le participant 1. Indiquez le prénom des autres participants ; l\'email est facultatif (utile pour recevoir les informations après l\'événement).</p>';
+            + '<p class="tezdev-participants-hint">Vous êtes le participant 1. Indiquez le prénom, le nom, l\'email et le téléphone de chaque autre participant.</p>';
 
         for (let i = 0; i < count; i++) {
             const p = previous[i] || {};
             const n = i + 2;
+            const fields = PARTICIPANT_FIELDS.map(f => `
+                    <div class="tezdev-form-group">
+                        <label for="tezdev-participant-${n}-${f.key}">${f.label} *</label>
+                        <input type="${f.type}" id="tezdev-participant-${n}-${f.key}" data-field="${f.key}" value="${escapeHtml(p[f.key] || '')}" autocomplete="off" required>
+                    </div>`).join('');
             html += `
-                <div class="tezdev-form-row tezdev-participant">
-                    <div class="tezdev-form-group">
-                        <label for="tezdev-participant-${n}-firstname">Prénom participant ${n} *</label>
-                        <input type="text" id="tezdev-participant-${n}-firstname" class="tezdev-participant-firstname" value="${escapeHtml(p.first_name || '')}" required>
+                <fieldset class="tezdev-participant">
+                    <legend>Participant ${n}</legend>
+                    <div class="tezdev-participant-grid">${fields}
                     </div>
-                    <div class="tezdev-form-group">
-                        <label for="tezdev-participant-${n}-email">Email participant ${n}</label>
-                        <input type="email" id="tezdev-participant-${n}-email" class="tezdev-participant-email" value="${escapeHtml(p.email || '')}">
-                    </div>
-                </div>
+                </fieldset>
             `;
         }
 
@@ -518,11 +526,19 @@
     // Lit les champs des autres participants (hors réservant).
     function collectParticipants() {
         return $('#tezdev-participants .tezdev-participant').map(function() {
-            return {
-                first_name: $(this).find('.tezdev-participant-firstname').val().trim(),
-                email: $(this).find('.tezdev-participant-email').val().trim()
-            };
+            const p = {};
+            $(this).find('[data-field]').each(function() {
+                p[$(this).data('field')] = $(this).val().trim();
+            });
+            return p;
         }).get();
+    }
+
+    // Même règle que l'API : 0X XX XX XX XX ou +indicatif (7 à 15 chiffres).
+    function validatePhone(phone) {
+        const digits = phone.replace(/\D+/g, '');
+        const normalized = phone.trim().startsWith('+') ? '+' + digits : digits;
+        return /^0[1-9]\d{8}$/.test(normalized) || /^\+[1-9]\d{6,14}$/.test(normalized);
     }
 
     function getSelectedSeats() {
@@ -1022,13 +1038,18 @@
 
             const seats = getSelectedSeats();
             const participants = collectParticipants();
-            if (participants.some(p => !p.first_name)) {
-                showError('Veuillez indiquer le prénom de chaque participant.');
-                $submitBtn.prop('disabled', false).text(buttonTextDefault);
-                return;
-            }
-            if (participants.some(p => p.email && !validateEmail(p.email))) {
-                showError('L\'email d\'un participant n\'est pas valide.');
+            const participantError = participants.reduce((err, p, i) => {
+                if (err) return err;
+                const label = 'participant ' + (i + 2);
+                if (!p.first_name || !p.last_name || !p.email || !p.phone) {
+                    return 'Veuillez renseigner le prénom, le nom, l\'email et le téléphone du ' + label + '.';
+                }
+                if (!validateEmail(p.email)) return 'L\'email du ' + label + ' n\'est pas valide.';
+                if (!validatePhone(p.phone)) return 'Le téléphone du ' + label + ' n\'est pas valide.';
+                return '';
+            }, '');
+            if (participantError) {
+                showError(participantError);
                 $submitBtn.prop('disabled', false).text(buttonTextDefault);
                 return;
             }

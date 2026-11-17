@@ -764,8 +764,34 @@
     font-size: 0.85rem;
 }
 
+.tezdev-participant {
+    margin: 0 0 16px;
+    padding: 14px 16px 16px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+}
+
+.tezdev-participant legend {
+    padding: 0 6px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--tezdev-text);
+}
+
+.tezdev-participant-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+}
+
 .tezdev-participant .tezdev-form-group label {
     font-size: 0.9rem;
+}
+
+@media (max-width: 600px) {
+    .tezdev-participant-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* Recapitulatif - carte elegante au-dessus du formulaire */

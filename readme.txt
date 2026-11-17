@@ -4,7 +4,7 @@ Tags: booking, reservation, appointment, scheduling
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.10.1
+Stable tag: 2.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,6 +104,9 @@ Yes, a free account lets you get started. Paid plans are available for additiona
 3. The booking summary and the customer details form
 
 == Changelog ==
+
+= 2.11.0 =
+* Events: first name, last name, email and phone required for each participant
 
 = 2.10.1 =
 * Events: the seat count dropdown is no longer cut off by themes forcing a fixed select height

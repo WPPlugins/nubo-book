@@ -48,9 +48,12 @@ function tezdev_sanitize_participants($raw) {
             continue;
         }
 
+        // La validation (champs obligatoires, formats) est faite par l'API.
         $clean[] = [
             'first_name' => $firstName,
+            'last_name' => sanitize_text_field($item['last_name'] ?? ''),
             'email' => sanitize_email($item['email'] ?? ''),
+            'phone' => sanitize_text_field($item['phone'] ?? ''),
         ];
     }
 
