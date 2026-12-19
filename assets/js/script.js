@@ -72,13 +72,22 @@
         );
     }
 
+    // Prestation réalisée par un collaborateur qui n'encaisse pas en ligne :
+    // l'API refuse le paiement (ONLINE_PAYMENT_NOT_AVAILABLE) et la réservation
+    // est alors créée sans paiement, réglée sur place.
+    let onlinePaymentUnavailable = false;
+
+    function isOnlinePaymentDue() {
+        return tezdevBooking.stripeEnabled && !onlinePaymentUnavailable;
+    }
+
     // Libellé du bouton de validation : on ne parle de paiement que si un
     // montant est réellement dû (Stripe actif ET total > 0).
     function getSubmitButtonLabel() {
         if (isEditingMode) {
             return 'Confirmer les modifications';
         }
-        return (tezdevBooking.stripeEnabled && getSelectedTotalPrice() > 0)
+        return (isOnlinePaymentDue() && getSelectedTotalPrice() > 0)
             ? 'Procéder au paiement'
             : 'Confirmer la réservation';
     }
@@ -1192,7 +1201,7 @@
             // (init -> confirm) en transmettant session_id. La réservation de la
             // session est créée côté API à la confirmation du paiement.
             const eventPrice = parseFloat(selectedServices[0].price) || 0;
-            if (tezdevBooking.stripeEnabled && eventPrice > 0) {
+            if (isOnlinePaymentDue() && eventPrice > 0) {
                 startPaymentFlow({
                     services: services,
                     session_id: selectedSessionId,
@@ -1250,7 +1259,7 @@
         }
 
         // Mode edition, Stripe desactive ou total nul : flow direct sans paiement
-        if (isEditingMode || !tezdevBooking.stripeEnabled || getSelectedTotalPrice() <= 0) {
+        if (isEditingMode || !isOnlinePaymentDue() || getSelectedTotalPrice() <= 0) {
             let bookingData;
             if (isEditingMode) {
                 bookingData = {
@@ -1432,6 +1441,13 @@
             type: 'POST',
             data: initData,
             success: function(response) {
+                if (!response.success && response.error_code === 'ONLINE_PAYMENT_NOT_AVAILABLE') {
+                    // Réglé sur place : on relance la soumission sans paiement.
+                    onlinePaymentUnavailable = true;
+                    ctx.$submitBtn.prop('disabled', false).text(getSubmitButtonLabel());
+                    submitBooking();
+                    return;
+                }
                 if (!response.success) {
                     showError(response.error_code === 'SESSION_FULL' ? SESSION_FULL_MESSAGE : (response.message || 'Erreur lors de l\'initialisation du paiement.'));
                     ctx.$submitBtn.prop('disabled', false).text(ctx.buttonTextDefault);

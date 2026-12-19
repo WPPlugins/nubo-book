@@ -2,7 +2,7 @@
 /**
  * Plugin Name: NUBO BOOK
  * Description: Système de réservation NUBO BOOK. Pas encore de compte ? Créez-en un gratuitement sur nubocopilot.com. Shortcodes : [tezdev_services] et [tezdev_booking]
- * Version: 2.11.1
+ * Version: 2.12.0
  * Author: NUBO
  * Author URI: https://nubocopilot.com
  * License: GPLv2 or later
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('TEZDEV_BOOKING_VERSION', '2.11.1');
+define('TEZDEV_BOOKING_VERSION', '2.12.0');
 define('TEZDEV_BOOKING_FILE', __FILE__);
 define('TEZDEV_BOOKING_DIR', plugin_dir_path(__FILE__));
 

@@ -4,7 +4,7 @@ Tags: booking, reservation, appointment, scheduling
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.11.1
+Stable tag: 2.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,6 +104,10 @@ Yes, a free account lets you get started. Paid plans are available for additiona
 3. The booking summary and the customer details form
 
 == Changelog ==
+
+= 2.12.0 =
+* Payment: services paid on site can be booked without online payment
+* Payment: when online payment is not available for a service, the booking is confirmed directly
 
 = 2.11.1 =
 * Mobile: 3-day calendar with no skipped days, navigation arrows inside the card
